@@ -69,6 +69,7 @@ def main() -> int:
             rarity TEXT,
             finishes TEXT NOT NULL,
             is_variant INTEGER NOT NULL DEFAULT 0,
+            is_promo INTEGER NOT NULL DEFAULT 0,
             name_norm TEXT NOT NULL
         )
         """
@@ -102,6 +103,7 @@ def main() -> int:
                 card.get("rarity"),
                 ",".join(finishes),
                 is_variant(card),
+                1 if card.get("is_promo") else 0,
                 norm_name(card["name"]),
             )
             batch.append(row)
@@ -109,16 +111,16 @@ def main() -> int:
             if len(batch) >= 5000:
                 cur.executemany(
                     "INSERT OR REPLACE INTO cards (scryfall_id, name, set_code, collector_number,"
-                    " number_norm, lang, rarity, finishes, is_variant, name_norm)"
-                    " VALUES (?,?,?,?,?,?,?,?,?,?)",
+                    " number_norm, lang, rarity, finishes, is_variant, is_promo, name_norm)"
+                    " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
                     batch,
                 )
                 batch.clear()
     if batch:
         cur.executemany(
             "INSERT OR REPLACE INTO cards (scryfall_id, name, set_code, collector_number,"
-            " number_norm, lang, rarity, finishes, is_variant, name_norm)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?)",
+            " number_norm, lang, rarity, finishes, is_variant, is_promo, name_norm)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             batch,
         )
 

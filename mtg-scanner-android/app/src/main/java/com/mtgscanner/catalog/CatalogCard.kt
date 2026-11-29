@@ -11,6 +11,10 @@ data class CatalogCard(
     val rarity: String?,
     val finishes: String,
     val isVariant: Boolean,
+    val isPromo: Boolean,
 ) {
     val finishList: List<String> get() = finishes.split(',')
+
+    /** The row a collection should store when several printings tie. */
+    val preferredIdentity: Boolean get() = !isVariant && !isPromo
 }

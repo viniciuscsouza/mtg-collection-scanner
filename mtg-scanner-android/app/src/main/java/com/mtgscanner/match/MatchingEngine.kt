@@ -28,26 +28,65 @@ data class OcrLine(val text: String, val top: Float, val bottom: Float, val heig
 class MatchingEngine(private val store: CatalogStore) {
 
     private val numberToken = Regex("""(?i)\b(\d{1,4}[a-z]?)\b""")
-    private val setToken = Regex("""\b([A-Z][A-Z0-9]{1,4})\b""")
-    private val noiseSetTokens = setOf("EN", "DE", "FR", "IT", "ES", "PT", "JA", "KO", "RU", "ZH", "PL", "UK", "TM", "WOTC", "MTG", "LP", "OP", "ED", "R", "M", "C", "U", "L", "A")
+    private val slashNumber = Regex("""(?<!\d)(\d{1,4})/\d{2,5}\b""")
+    private val powerToken = Regex("""(?<!\d)\d{1,2}/\d{1,2}(?!\d)""")
+    private val setToken = Regex("""\b([A-Z][A-Z0-9]{1,5}|[0-9][A-Z][A-Z0-9]{0,4})\b""")
+    private val setNextToLang = Regex("""\b([A-Z][A-Z0-9]{1,5}|[0-9][A-Z][A-Z0-9]{0,4})\b\s*•?\s*(?=EN|DE|FR|IT|ES|PT|JA|KO|ZHS|ZHT|RU|PL|UK|UA\b)""")
+    private val noiseSetTokens = setOf("EN", "DE", "FR", "IT", "ES", "PT", "JA", "KO", "RU", "ZH", "PL", "UK", "UA", "TH", "TM", "WOTC", "MTG", "LP", "OP", "ED", "R", "M", "C", "U", "L", "A", "INC", "LLC", "LTD", "ART", "THE", "OF", "AND", "B", "DIGITAL", "ALL", "RIGHTS", "RESERVED", "WIZARDS", "COAST", "PRINTED")
 
-    /** Stage 1 candidate pairs from footer lines: (setCode, numberNorm) in reading order. */
+    /**
+     * Candidate (setCode, numberNorm) pairs for the footer block, strongest first.
+     * Scryfall prints the collector number and the set code on different OCR lines
+     * ("101/309 U" vs "C17 EN"), so the whole footer is treated as one token pool.
+     * Set codes printed adjacent to the language token ("C17 EN") are the modern
+     * footer shape and come first. Numbers before a slash with a 2+ digit tail are
+     * collector numbers ("198/331"); power/toughness ("4/4") is stripped first, and
+     * sets the catalog does not know are dropped cheaply.
+     */
     fun numberPairsFromFooter(lines: List<OcrLine>): List<Pair<String, String>> {
-        val pairs = ArrayList<Pair<String, String>>()
-        for (line in lines) {
-            val numbers = numberToken.findAll(line.text).map { it.groupValues[1] }.toList()
-            val sets = setToken.findAll(line.text.uppercase())
-                .map { it.groupValues[1] }
-                .filter { it !in noiseSetTokens && it.any { c -> c.isDigit() } || it.length in 2..4 }
-                .filter { it !in noiseSetTokens }
-                .toList()
-            for (s in sets) {
-                for (n in numbers) {
-                    pairs += s.lowercase() to TextNorm.number(n)
-                }
+        if (lines.isEmpty()) return emptyList()
+        val joined = lines.joinToString(" ") { it.text.uppercase() }
+        val slashNumbers = slashNumber.findAll(joined).map { it.groupValues[1] }.distinct().toList()
+        val noPower = joined.replace(powerToken, " ")
+        val plainNumbers = numberToken.findAll(noPower).map { it.groupValues[1].lowercase() }.distinct().toList()
+        val numbers = (slashNumbers + plainNumbers).distinct()
+
+        val adjacentSets = setNextToLang.findAll(joined)
+            .map { it.groupValues[1].lowercase() }
+            .filter { it !in noiseSetTokens }
+            .distinct()
+            .filter { store.setExists(it) }
+        val sets = (adjacentSets + setToken.findAll(joined)
+            .map { it.groupValues[1].lowercase() }
+            .filter { it !in noiseSetTokens && it.any { c -> c.isLetter() } }
+            .distinct()
+            .filter { store.setExists(it) })
+            .distinct()
+
+        val pairs = ArrayList<Pair<String, String>>(64)
+        for (s in adjacentSets) {
+            for (n in numbers) pairs += s to TextNorm.number(n)
+        }
+        for (s in sets.filter { it !in adjacentSets }) {
+            for (n in slashNumbers) pairs += s to TextNorm.number(n)
+        }
+        for (s in sets.filter { it !in adjacentSets }) {
+            for (n in plainNumbers.filter { it !in slashNumbers }) {
+                pairs += s to TextNorm.number(n)
+                if (pairs.size > 90) return pairs
             }
         }
         return pairs
+    }
+
+    /** Set code printed next to the language token in the footer ("C17 EN"), if any. */
+    fun setHintFromFooter(lines: List<OcrLine>): String? {
+        if (lines.isEmpty()) return null
+        val joined = lines.joinToString(" ") { it.text.uppercase() }
+        return setNextToLang.findAll(joined)
+            .map { it.groupValues[1].lowercase() }
+            .filter { it !in noiseSetTokens }
+            .firstOrNull { store.setExists(it) }
     }
 
     /** Best name-looking line: topmost text line (card names live in the header). */
@@ -60,7 +99,7 @@ class MatchingEngine(private val store: CatalogStore) {
         for ((set, number) in numberPairsFromFooter(lines)) {
             val hits = store.exactByNumber(set, number)
             if (hits.isNotEmpty()) {
-                val base = hits.first { !it.isVariant } ?: hits.first()
+                val base = hits.firstOrNull { !it.isVariant } ?: hits.first()
                 val rivals = hits.filter { it != base }
                 return CardIdentity(base, Stage.SET_NUMBER, 1.0, rivals)
             }
@@ -84,7 +123,7 @@ class MatchingEngine(private val store: CatalogStore) {
         store.byExactNormalizedName(norm).let { hits ->
             val picked = if (requireSet != null) hits.filter { it.setCode == requireSet } else hits
             if (picked.isNotEmpty()) {
-                val base = picked.first { !it.isVariant } ?: picked.first()
+                val base = picked.firstOrNull { it.preferredIdentity } ?: picked.first()
                 return CardIdentity(base, if (requireSet != null) Stage.FUZZY_NAME_SET else Stage.FUZZY_NAME, 1.0)
             }
         }
@@ -97,7 +136,9 @@ class MatchingEngine(private val store: CatalogStore) {
             if (!seen.add(c.id)) continue
             if (requireSet != null && c.setCode != requireSet) continue
             val candNorm = TextNorm.name(c.name)
-            val score = Similarity.nameScore(norm, candNorm)
+            var score = Similarity.nameScore(norm, candNorm)
+            // The collection stores the common print: demote promo frames in ties.
+            if (!c.preferredIdentity) score -= 0.02
             if (score > (best?.score ?: 0.66)) {
                 best = CardIdentity(c, if (requireSet != null) Stage.FUZZY_NAME_SET else Stage.FUZZY_NAME, score)
             }

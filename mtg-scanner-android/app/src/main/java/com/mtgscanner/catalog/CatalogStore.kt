@@ -10,30 +10,35 @@ import android.database.sqlite.SQLiteDatabase
 class CatalogStore(private val db: SQLiteDatabase) {
 
     fun exactByNumber(setCode: String, numberNorm: String): List<CatalogCard> = query(
-        "SELECT id, scryfall_id, name, set_code, collector_number, lang, rarity, finishes, is_variant " +
+        "SELECT id, scryfall_id, name, set_code, collector_number, lang, rarity, finishes, is_variant, is_promo " +
             "FROM cards WHERE set_code = ? AND number_norm = ?",
         arrayOf(setCode.lowercase(), numberNorm.lowercase()),
     )
 
     fun byExactNormalizedName(nameNorm: String): List<CatalogCard> = query(
-        "SELECT id, scryfall_id, name, set_code, collector_number, lang, rarity, finishes, is_variant " +
+        "SELECT id, scryfall_id, name, set_code, collector_number, lang, rarity, finishes, is_variant, is_promo " +
             "FROM cards WHERE name_norm = ?",
         arrayOf(nameNorm),
     )
 
     /** Prefix candidates for fuzzy name matching; the name_norm index makes this a range scan. */
     fun namePrefixCandidates(nameNormPrefix: String, limit: Int = 200): List<CatalogCard> = query(
-        "SELECT id, scryfall_id, name, set_code, collector_number, lang, rarity, finishes, is_variant " +
+        "SELECT id, scryfall_id, name, set_code, collector_number, lang, rarity, finishes, is_variant, is_promo " +
             "FROM cards WHERE name_norm LIKE ? ESCAPE '\\' LIMIT ?",
         arrayOf(escapeLike(nameNormPrefix) + "%", limit.toString()),
     )
 
     /** First-word candidates, for the case where OCR mangles the head of the name. */
     fun firstWordCandidates(firstWord: String, limit: Int = 400): List<CatalogCard> = query(
-        "SELECT id, scryfall_id, name, set_code, collector_number, lang, rarity, finishes, is_variant " +
+        "SELECT id, scryfall_id, name, set_code, collector_number, lang, rarity, finishes, is_variant, is_promo " +
             "FROM cards WHERE name_norm LIKE ? ESCAPE '\\' LIMIT ?",
         arrayOf(escapeLike(firstWord) + "%", limit.toString()),
     )
+
+    /** True if the catalog knows this set code at all (kills false set tokens cheaply). */
+    fun setExists(setCode: String): Boolean = db.rawQuery(
+        "SELECT 1 FROM cards WHERE set_code = ? LIMIT 1", arrayOf(setCode.lowercase()),
+    ).use { it.moveToFirst() }
 
     fun count(): Long = db.rawQuery("SELECT COUNT(*) FROM cards", null).use {
         if (it.moveToFirst()) it.getLong(0) else 0L
@@ -53,6 +58,7 @@ class CatalogStore(private val db: SQLiteDatabase) {
                     rarity = c.getString(6),
                     finishes = c.getString(7),
                     isVariant = c.getInt(8) == 1,
+                    isPromo = c.getInt(9) == 1,
                 )
             }
             out
