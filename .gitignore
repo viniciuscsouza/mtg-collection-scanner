@@ -1,0 +1,17 @@
+# 100x run state, written by the tool, never committed.
+.100x/
+# Node
+node_modules/
+npm-debug.log*
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+# Editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+# Local env and secrets
+.env
+.env.*
+!.env.example

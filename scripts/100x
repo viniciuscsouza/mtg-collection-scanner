@@ -1,0 +1,6 @@
+#!/bin/sh
+# Run the 100x CLI that ships with this repository, from any directory.
+# Usage: ./scripts/100x <command>   (same arguments as `100x`)
+set -eu
+here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec node "$here/../tools/100x/bin/100x.mjs" "$@"

@@ -1,0 +1,33 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  skills-and-cli:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Skills are valid
+        run: ./scripts/100x validate
+
+      - name: The model rule holds
+        run: node tools/100x/scripts/check-session-model.mjs
+
+      - name: Checkout is healthy
+        run: ./scripts/100x doctor --quiet || true
+
+      - name: Front matter carries the stamp
+        run: |
+          node tools/100x/scripts/stamp-skills.mjs
+          git diff --exit-code -- .agents/skills || {
+            echo "::error::skills are not stamped. Run node tools/100x/scripts/stamp-skills.mjs and commit."
+            exit 1
+          }
