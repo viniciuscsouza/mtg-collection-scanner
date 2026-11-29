@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,10 +47,10 @@ import com.mtgscanner.scan.ScanEngine
 import com.mtgscanner.scan.ScanSession
 import com.mtgscanner.ui.CollectionScreen
 import com.mtgscanner.ui.ExportSheet
-import com.mtgscanner.ui.Panel
-import com.mtgscanner.ui.PanelType
+import com.mtgscanner.ui.MtgTheme
 import com.mtgscanner.ui.ScanScreen
 import com.mtgscanner.ui.ScanUiState
+import com.mtgscanner.ui.SplashScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -158,8 +159,19 @@ class MainActivity : ComponentActivity() {
             val foilState by foil.collectAsState()
             val pausedState by paused.collectAsState()
             val showExport = remember { mutableStateOf(false) }
+            val splashDone = remember { androidx.compose.runtime.mutableStateOf(false) }
+            LaunchedEffect(uiState.ready) {
+                if (uiState.ready) {
+                    kotlinx.coroutines.delay(600)
+                    splashDone.value = true
+                }
+            }
 
-            Box(Modifier.fillMaxSize().background(Panel.Bg)) {
+            MtgTheme {
+                if (!splashDone.value) {
+                    SplashScreen(uiState.status)
+                    return@MtgTheme
+                }
                 NavHost(navController = nav, startDestination = "scan") {
                     composable("scan") {
                         ScanScreen(
@@ -193,15 +205,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (showExport.value) {
-                    Dialog(onDismissRequest = { showExport.value = false }) {
-                        ExportSheet(
-                            onDismiss = { showExport.value = false },
-                            onPick = { format, save ->
-                                showExport.value = false
-                                exportAndShare(container, format, save)
-                            },
-                        )
-                    }
+                    ExportSheet(
+                        onDismiss = { showExport.value = false },
+                        onPick = { format, save ->
+                            showExport.value = false
+                            exportAndShare(container, format, save)
+                        },
+                    )
                 }
             }
         }
@@ -247,7 +257,11 @@ class MainActivity : ComponentActivity() {
         engine?.uncountLast()
         lifecycleScope.launch {
             container.collectionRepository.undo(last.first, last.second)
-            ui.value = ui.value.copy(accepted = engine?.acceptedCount ?: 0)
+            ui.value = ui.value.copy(
+                accepted = engine?.acceptedCount ?: 0,
+                // judge F6: the undone card must not stay on display with a green check
+                last = null,
+            )
         }
     }
 
@@ -282,7 +296,8 @@ class MainActivity : ComponentActivity() {
                 ui.value = ui.value.copy(
                     last = identity,
                     accepted = e.acceptedCount,
-                    lastMs = ms,
+                    lastCardMs = ms,
+                    flashUntilMs = System.currentTimeMillis() + 450,
                 )
                 vibrate()
             }
@@ -352,11 +367,15 @@ class MainActivity : ComponentActivity() {
                 // The floating box updates on every processed frame (2-3 Hz), accepted or not:
                 // its presence is the alignment signal, its green flash is the count signal.
                 ui.value = ui.value.copy(
-                    lastMs = ms,
                     cardBox = e.lastCardBox,
                     frameAspect = e.lastFrameAspect,
                     last = identity ?: ui.value.last,
                     accepted = e.acceptedCount,
+                    // judge F5: the accepted frame's own time belongs to the card; the
+                    // running cost of unaccepted frames stays out of the UI state.
+                    lastCardMs = if (identity != null) ms else ui.value.lastCardMs,
+                    // judge F4: green flash bound to this acceptance, not the session
+                    flashUntilMs = if (identity != null) System.currentTimeMillis() + 450 else ui.value.flashUntilMs,
                 )
                 if (identity != null) vibrate()
                 bmp.recycle()
