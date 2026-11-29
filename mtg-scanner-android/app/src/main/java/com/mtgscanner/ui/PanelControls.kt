@@ -13,21 +13,28 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun PanelButton(label: String, danger: Boolean = false, onClick: () -> Unit) {
+fun PanelButton(label: String, danger: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val bg = when {
+        !enabled -> Panel.Panel.copy(alpha = 0.45f)
+        danger -> Panel.Danger.copy(alpha = 0.85f)
+        else -> Panel.Panel.copy(alpha = 0.95f)
+    }
+    val fg = when {
+        !enabled -> Panel.Mute
+        danger -> Panel.Bg
+        else -> Panel.Ink
+    }
     Box(
         Modifier
-            .background(
-                if (danger) Panel.Danger.copy(alpha = 0.85f) else Panel.Panel.copy(alpha = 0.95f),
-                RoundedCornerShape(6.dp),
-            )
-            .clickable { onClick() }
+            .background(bg, RoundedCornerShape(6.dp))
+            .clickable(enabled = enabled) { onClick() }
             .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             label,
             style = PanelType.readout,
-            color = if (danger) Panel.Bg else Panel.Ink,
+            color = fg,
             maxLines = 1,
             softWrap = false,
         )

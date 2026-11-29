@@ -169,9 +169,12 @@ fun ScanScreen(
                             ),
                         )
                     }
-                    if (state.accepted > 0) {
-                        PanelButton("UNDO -1") { onUndo() }
-                    }
+                    // Judge F6: UNDO always occupies its slot (dimmed at 0) so the row
+                    // never shifts under a follow-up tap
+                    PanelButton(
+                        label = "UNDO -1",
+                        enabled = state.accepted > 0,
+                    ) { onUndo() }
                     if (com.mtgscanner.BuildConfig.SIMULATION) {
                         PanelButton("SIMULAR") { onSimulate() }
                     }

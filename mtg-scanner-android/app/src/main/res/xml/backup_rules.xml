@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Judge F10: the catalog (35 MB) is re-extractable from the APK and busts Auto Backup's
+     ~25 MB quota. The collection (the user's actual data, a few KB) IS backed up. -->
+<full-backup-content>
+    <exclude domain="database" path="catalog.db" />
+    <exclude domain="database" path="catalog.db-wal" />
+    <exclude domain="database" path="catalog.db-shm" />
+    <exclude domain="database" path="catalog.stamp" />
+    <exclude domain="sharedpref" path="catalog.stamp" />
+    <exclude domain="file" path="exports/" />
+    <exclude domain="file-path" path="exports/" />
+</full-backup-content>

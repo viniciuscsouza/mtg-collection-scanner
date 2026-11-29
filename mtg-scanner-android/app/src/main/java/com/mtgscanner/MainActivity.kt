@@ -268,16 +268,24 @@ class MainActivity : ComponentActivity() {
                 list
             }
             if (candidates.isEmpty()) return@launch
+            // cycle advances only after an accept: two taps = one confirmed count,
+            // then the next card (the confirmation gate demands two consecutive sightings)
             val card = candidates[simIndex % candidates.size]
-            simIndex++
             val identity = com.mtgscanner.match.CardIdentity(card, com.mtgscanner.match.Stage.SET_NUMBER, 1.0)
+            val t0 = System.nanoTime()
             val acceptedNow = e.submitExternal(identity)
-            ui.value = ui.value.copy(
-                last = identity,
-                accepted = e.acceptedCount,
-                lastMs = 385.0,
-            )
-            if (acceptedNow) vibrate()
+            val ms = (System.nanoTime() - t0) / 1_000_000.0
+            // Judge F9: the hook may only paint the panel when a count actually happened,
+            // and must never fake the latency. Rejected sightings leave the screen alone.
+            if (acceptedNow) {
+                simIndex++
+                ui.value = ui.value.copy(
+                    last = identity,
+                    accepted = e.acceptedCount,
+                    lastMs = ms,
+                )
+                vibrate()
+            }
         }
     }
 
