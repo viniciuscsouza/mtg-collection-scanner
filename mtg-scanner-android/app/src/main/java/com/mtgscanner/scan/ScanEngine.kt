@@ -37,9 +37,10 @@ class ScanEngine(
         val footer = frame.lines.filter { it.bottom > 0.86f }
         var identity = engine.matchFooter(footer)
         var cropLines: List<com.mtgscanner.match.OcrLine>? = null
-        if (identity == null) {
+        if (identity == null && frame.lines.isNotEmpty()) {
             // Brief: "pre-processamento leve (crop da regiao do collector number)". A small
             // footer that full-frame OCR misses gets one focused pass: bottom band, upscaled.
+            // Skipped on empty frames - cropping blank space would only add latency.
             val crop = footerCrop(scaled)
             if (crop != null) {
                 val cropFrame = recognizer.recognize(crop)

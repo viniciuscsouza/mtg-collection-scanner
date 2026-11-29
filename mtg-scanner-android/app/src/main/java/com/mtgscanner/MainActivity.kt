@@ -245,7 +245,9 @@ class MainActivity : ComponentActivity() {
         runCatching {
             val vib = getSystemService(VIBRATOR_MANAGER_SERVICE) as? VibratorManager
             vib?.defaultVibrator?.vibrate(
-                VibrationEffect.createOneShot(35, VibrationEffect.DEFAULT_AMPLITUDE),
+                // double pulse: one short tick was invisible over table noise on the bench
+                VibrationEffect.createWaveform(longArrayOf(0, 70, 60, 90), -1),
+                null,
             )
         }
     }

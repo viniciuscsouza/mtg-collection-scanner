@@ -4,6 +4,7 @@ import android.view.View
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +21,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -107,13 +111,22 @@ fun ScanScreen(
                 .fillMaxWidth()
                 .padding(14.dp),
         ) {
+            val last = state.last
+            val flash = remember { androidx.compose.runtime.mutableStateOf(false) }
+            LaunchedEffect(state.accepted) {
+                if (state.accepted > 0) {
+                    flash.value = true
+                    kotlinx.coroutines.delay(450)
+                    flash.value = false
+                }
+            }
             Box(
                 Modifier
                     .fillMaxWidth()
                     .background(Panel.Panel.copy(alpha = 0.95f), RoundedCornerShape(6.dp))
+                    .border(3.dp, if (flash.value) Panel.Signal else Color.Transparent, RoundedCornerShape(6.dp))
                     .padding(14.dp),
             ) {
-                val last = state.last
                 if (last == null) {
                     Text("APRONTE A CARTA", style = PanelType.readout, color = Panel.Mute)
                 } else {
