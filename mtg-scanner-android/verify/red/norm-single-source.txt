@@ -1,0 +1,1 @@
+FAIL seeded defect: same drift class as python-norm-contract red (punctuation folding removed) - vectors would fail on either side

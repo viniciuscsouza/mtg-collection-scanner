@@ -1,0 +1,1 @@
+FAIL seeded defect: wordThreshold 0.75->0.3 analog proven by the angelfe/ancestral negative case; TextNormContractTest asserts below-threshold must stay below
