@@ -200,9 +200,10 @@ fun ScanScreen(
             if (state.accepted == 0) {
                 // caption until the very first acceptance, then it never returns
                 Text(
-                    text = "MANTENHA O RODAPÉ DA CARTA DENTRO DA MOLDURA",
+                    text = "RODAPÉ DA CARTA NA MOLDURA",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    maxLines = 1,
                     modifier = Modifier.padding(bottom = 12.dp),
                 )
             }
@@ -223,13 +224,15 @@ fun ScanScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                 }
+                Spacer(Modifier.width(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         text = if (foil) "FOIL" else "NÃO-FOIL",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
                     )
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(4.dp))
                     Switch(
                         checked = foil,
                         onCheckedChange = { onToggleFoil() },
@@ -239,7 +242,7 @@ fun ScanScreen(
                             checkedThumbColor = Ink.Bg,
                         ),
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(6.dp))
                     IconPill(onClick = onUndo, enabled = state.accepted > 0) { UndoGlyph(it) }
                     Spacer(Modifier.width(8.dp))
                     if (com.mtgscanner.BuildConfig.SIMULATION) {
