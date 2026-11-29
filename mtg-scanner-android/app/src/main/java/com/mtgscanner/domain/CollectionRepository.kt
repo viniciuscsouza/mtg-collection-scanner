@@ -30,4 +30,8 @@ class CollectionRepository(private val dao: CollectionDao) {
     suspend fun uniqueCount(): Int = dao.uniqueCount()
     suspend fun totalCopies(): Int = dao.totalCopies()
     suspend fun clear() = dao.clear()
+
+    suspend fun undo(card: CatalogCard, finish: String) = dao.removeOne(card.scryfallId, finish)
+    suspend fun adjust(id: Long, delta: Int) = dao.adjust(id, delta)
+    suspend fun removeRow(id: Long) = dao.delete(id)
 }

@@ -99,6 +99,13 @@ class ScanEndToEndTest {
             manabox,
         )
 
+        // Depth seam: undo removes one copy, and drops the row when it hits zero.
+        repo.undo(bolt, "nonfoil")   // 2 -> 1
+        assertEquals("undo steps quantity back", 1, repo.observe().first().first { it.name == "Lightning Bolt" }.quantity)
+        repo.undo(bolt, "nonfoil")   // 1 -> row deleted
+        assertEquals("undo past zero removes the row", 0, repo.observe().first().count { it.name == "Lightning Bolt" })
+        assertEquals("foil row survives", 1, repo.observe().first().first { it.name == "Counterspell" && it.finish == "foil" }.quantity)
+
         // clear empties both views consistently
         repo.clear()
         assertEquals(0, repo.uniqueCount())

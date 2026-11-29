@@ -55,6 +55,23 @@ abstract class CollectionDao {
     @Query("UPDATE collection_items SET quantity = quantity + 1 WHERE id = :id")
     abstract suspend fun increment(id: Long)
 
+    /** Undo: remove one copy, and drop the row if it hits zero. */
+    @Transaction
+    open suspend fun removeOne(scryfallId: String, finish: String) {
+        val existing = findByPrinting(scryfallId, finish) ?: return
+        if (existing.quantity <= 1) delete(existing.id) else decrement(existing.id)
+    }
+
+    /** Long-press edit on a collection row. */
+    @Query("UPDATE collection_items SET quantity = quantity + :delta WHERE id = :id AND quantity + :delta >= 1")
+    abstract suspend fun adjust(id: Long, delta: Int)
+
+    @Query("DELETE FROM collection_items WHERE id = :id")
+    abstract suspend fun delete(id: Long)
+
+    @Query("UPDATE collection_items SET quantity = quantity - 1 WHERE id = :id AND quantity > 1")
+    abstract suspend fun decrement(id: Long)
+
     @Query("SELECT * FROM collection_items WHERE scryfall_id = :scryfallId AND finish = :finish LIMIT 1")
     abstract suspend fun findByPrinting(scryfallId: String, finish: String): CollectionItem?
 

@@ -35,6 +35,11 @@ class ScanSession(
         gate.reset()
     }
 
+    /** Undo hook (depth seam): the session counter steps back one. */
+    fun uncount() {
+        if (acceptedCount > 0) acceptedCount--
+    }
+
     /** Start a clean session count (the LIMPAR button). */
     fun clear() {
         acceptedCount = 0

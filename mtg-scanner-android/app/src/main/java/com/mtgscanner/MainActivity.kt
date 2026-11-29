@@ -72,6 +72,8 @@ class MainActivity : ComponentActivity() {
     private var recognizer: Recognizer? = null
     private var engine: ScanEngine? = null
     private val analysisExecutor = Executors.newSingleThreadExecutor()
+    private val undoStack = ArrayDeque<Pair<com.mtgscanner.catalog.CatalogCard, String>>()
+    private lateinit var container: AppContainer
     private lateinit var previewView: PreviewView
 
     private val cameraPermission =
@@ -86,7 +88,8 @@ class MainActivity : ComponentActivity() {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
             scaleType = PreviewView.ScaleType.FILL_CENTER
         }
-        val container = (application as MtgApplication).container
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        container = (application as MtgApplication).container
 
         lifecycleScope.launch {
             val t0 = System.currentTimeMillis()
@@ -113,10 +116,9 @@ class MainActivity : ComponentActivity() {
                         )
                         // write-before-notify: the counter only moves once the row exists
                         lifecycleScope.launch {
-                            container.collectionRepository.addOrIncrement(
-                                identity.card,
-                                if (foil.value) "foil" else "nonfoil",
-                            )
+                            val finish = if (foil.value) "foil" else "nonfoil"
+                            container.collectionRepository.addOrIncrement(identity.card, finish)
+                            undoStack.addLast(identity.card to finish)
                             vibrate()
                         }
                     },
@@ -144,6 +146,7 @@ class MainActivity : ComponentActivity() {
                             onTogglePause = { paused.value = !paused.value },
                             onToggleFoil = { foil.value = !foil.value },
                             onSimulate = { simulateRecognized() },
+                            onUndo = { undoLast() },
                             onOpenCollection = { nav.navigate("collection") },
                         )
                     }
@@ -153,7 +156,14 @@ class MainActivity : ComponentActivity() {
                             onBack = { nav.popBackStack() },
                             onExport = { showExport.value = true },
                             onClear = {
+                                undoStack.clear()
                                 lifecycleScope.launch { container.collectionRepository.clear() }
+                            },
+                            onAdjust = { id, delta ->
+                                lifecycleScope.launch { container.collectionRepository.adjust(id, delta) }
+                            },
+                            onRemove = { id ->
+                                lifecycleScope.launch { container.collectionRepository.removeRow(id) }
                             },
                         )
                     }
@@ -199,6 +209,16 @@ class MainActivity : ComponentActivity() {
             }
             startActivity(android.content.Intent.createChooser(share, exported.filename))
             Log.i("EXPORT", "${exported.filename} rows=${items.size} bytes=${exported.content.length}")
+        }
+    }
+
+    /** Depth seam: undo the last accepted add (DB row -1, session counter -1). */
+    private fun undoLast() {
+        val last = undoStack.removeLastOrNull() ?: return
+        engine?.uncountLast()
+        lifecycleScope.launch {
+            container.collectionRepository.undo(last.first, last.second)
+            ui.value = ui.value.copy(accepted = engine?.acceptedCount ?: 0)
         }
     }
 

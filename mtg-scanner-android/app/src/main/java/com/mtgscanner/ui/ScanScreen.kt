@@ -50,6 +50,7 @@ fun ScanScreen(
     onTogglePause: () -> Unit,
     onToggleFoil: () -> Unit,
     onSimulate: () -> Unit,
+    onUndo: () -> Unit,
     onOpenCollection: () -> Unit,
 ) {
     Box(
@@ -151,6 +152,10 @@ fun ScanScreen(
                         )
                     }
                     Spacer(Modifier.width(10.dp))
+                    if (state.accepted > 0) {
+                        PanelButton("UNDO -1") { onUndo() }
+                        Spacer(Modifier.width(8.dp))
+                    }
                     if (com.mtgscanner.BuildConfig.SIMULATION) {
                         PanelButton("SIMULAR") { onSimulate() }
                         Spacer(Modifier.width(8.dp))

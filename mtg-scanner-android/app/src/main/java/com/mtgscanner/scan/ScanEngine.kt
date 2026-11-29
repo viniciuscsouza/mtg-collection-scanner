@@ -48,6 +48,13 @@ class ScanEngine(
 
     fun resetSession() = session.clear()
 
+    /** Undo support: pop the last counted frame's identity. */
+    fun uncountLast(): Boolean {
+        val before = session.acceptedCount
+        session.uncount()
+        return session.acceptedCount < before
+    }
+
     private fun downscale(src: Bitmap, maxDim: Int): Bitmap {
         val long = maxOf(src.width, src.height)
         if (long <= maxDim) return src

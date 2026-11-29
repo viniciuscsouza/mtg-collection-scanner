@@ -1,6 +1,7 @@
 package com.mtgscanner.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -31,10 +35,13 @@ fun CollectionScreen(
     onBack: () -> Unit,
     onExport: () -> Unit,
     onClear: () -> Unit,
+    onAdjust: (Long, Int) -> Unit,
+    onRemove: (Long) -> Unit,
 ) {
     val items by itemsFlow.collectAsState(initial = emptyList())
     val uniques = items.map { it.scryfallId }.distinct().size
     val copies = items.sumOf { it.quantity }
+    val editingId = remember { mutableStateOf<Long?>(null) }
 
     Column(
         Modifier
@@ -64,27 +71,43 @@ fun CollectionScreen(
         } else {
             LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
                 items(items, key = { it.id }) { item ->
-                    Row(
+                    val editing = editingId.value == item.id
+                    Column(
                         Modifier
                             .fillMaxWidth()
+                            .clickableAction { editingId.value = if (editing) null else item.id }
                             .padding(vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = "%d×".format(item.quantity),
-                            style = PanelType.display,
-                            color = if (item.finish == "nonfoil") Panel.Ink else Panel.Accent,
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(item.name, style = PanelType.display, color = Panel.Ink)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                text = "${item.setCode.uppercase()} • Nº ${item.collectorNumber}" +
-                                    if (item.finish != "nonfoil") " • ${item.finish.uppercase()}" else "" +
-                                    if (item.language != "en") " • ${item.language.uppercase()}" else "",
-                                style = PanelType.readout,
-                                color = Panel.Mute,
+                                text = "%d×".format(item.quantity),
+                                style = PanelType.display,
+                                color = if (item.finish == "nonfoil") Panel.Ink else Panel.Accent,
                             )
+                            Spacer(Modifier.width(12.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(item.name, style = PanelType.display, color = Panel.Ink)
+                                Text(
+                                    text = "${item.setCode.uppercase()} • Nº ${item.collectorNumber}" +
+                                        if (item.finish != "nonfoil") " • ${item.finish.uppercase()}" else "" +
+                                        if (item.language != "en") " • ${item.language.uppercase()}" else "",
+                                    style = PanelType.readout,
+                                    color = Panel.Mute,
+                                )
+                            }
+                        }
+                        if (editing) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(top = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                PanelButton("− 1") { onAdjust(item.id, -1) }
+                                PanelButton("+ 1") { onAdjust(item.id, 1) }
+                                PanelButton("REMOVER", danger = true) {
+                                    editingId.value = null
+                                    onRemove(item.id)
+                                }
+                            }
                         }
                     }
                 }
