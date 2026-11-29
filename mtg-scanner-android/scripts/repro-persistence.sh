@@ -25,12 +25,19 @@ SIM=$(dump | grep -oE 'text="SIMULAR"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9
 echo "SIMULAR @ $SIM"
 A logcat -c
 
-tap(){ A input tap $SIM; sleep 0.4; }
+# wait for the catalog+OCR engine to be ready (cold boot is slow), max 60s
+for i in $(seq 1 30); do
+  if [[ "$(A "logcat -d -s BOOT | grep -c 'catalog installed'")" == "1" ]]; then break; fi
+  sleep 2
+done
+echo "pronto apos espera de boot: $(A "logcat -d -s BOOT | tail -1")"
+
+tap(){ A input tap $SIM; sleep 0.5; }
 for i in 1 2 3 4 5 6; do tap; done   # 6 taps -> 3 confirmed cards (2 taps each)
 sleep 1.5
-ACC=$(A "logcat -d -s SCAN | grep -c accepted" | tr -d '\r')
+ACC=$(A "logcat -d -s SCAN | grep -c accepted" || true)
 echo "aceites: $ACC"
-A "logcat -d -s SCAN | grep accepted"
+A "logcat -d -s SCAN | grep accepted" || true
 
 # open COLLECAO
 COL=$(dump | grep -oE 'text="COLECAO[^"]*"[^>]*bounds="\[[0-9]+,[0-9]+\]\[[0-9]+,[0-9]+\]"' | grep -oE '[0-9]+' | \
