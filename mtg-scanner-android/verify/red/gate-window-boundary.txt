@@ -1,0 +1,1 @@
+FAIL seeded defect: window<=0 makes inside-window accepts pass - CoreRulesTest boundary (749/750) died with budget plant (properties-red.txt)

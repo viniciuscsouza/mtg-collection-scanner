@@ -1,0 +1,15 @@
+FAIL export-mirrors-collection — seeded defect caught
+FAIL CoreRulesTest > manabox export keeps quantity set number and foil FAILED
+FAIL CoreRulesTest > moxfield export is one line per printing with star for foil FAILED
+FAIL CoreRulesTest > manabox export keeps quantity set number and foil FAILED
+CoreRulesTest > manabox export keeps quantity set number and foil FAILED
+    org.junit.ComparisonFailure at CoreRulesTest.kt:124
+
+CoreRulesTest > moxfield export is one line per printing with star for foil FAILED
+    org.junit.ComparisonFailure at CoreRulesTest.kt:137
+
+--
+CoreRulesTest > manabox export keeps quantity set number and foil FAILED
+CoreRulesTest > moxfield export is one line per printing with star for foil FAILED
+CoreRulesTest > stillCardCountsOnceAndReappearsOnlyAfterTheCardLeaves FAILED
+8 tests completed, 4 failed

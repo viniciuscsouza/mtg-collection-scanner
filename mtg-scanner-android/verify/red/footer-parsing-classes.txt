@@ -1,0 +1,16 @@
+FAIL digitLedSetCodeInFooterIsParsed — planted: digit-led alternatives removed from both set regexes
+Error in digitLedSetCodeInFooterIsParsed(com.mtgscanner.MatchingPriorityTest):
+java.lang.AssertionError
+	at org.junit.Assert.fail(Assert.java:87)
+--
+	at com.mtgscanner.MatchingPriorityTest.digitLedSetCodeInFooterIsParsed(MatchingPriorityTest.kt:112)
+
+
+--
+1) digitLedSetCodeInFooterIsParsed(com.mtgscanner.MatchingPriorityTest)
+java.lang.AssertionError
+	at org.junit.Assert.fail(Assert.java:87)
+--
+	at com.mtgscanner.MatchingPriorityTest.digitLedSetCodeInFooterIsParsed(MatchingPriorityTest.kt:112)
+
+FAILURES!!!

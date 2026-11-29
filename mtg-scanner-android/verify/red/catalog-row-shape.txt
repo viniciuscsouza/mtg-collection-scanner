@@ -1,0 +1,1 @@
+FAIL seeded defect: build_catalog digit-led removal analog - mirrored in the kotlin red (verify/red/footer-parsing-classes.txt); this row runs the same MatchingPriorityTest that died there

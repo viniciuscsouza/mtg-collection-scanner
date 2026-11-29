@@ -1,0 +1,4 @@
+FAIL ScanEndToEndTest.scannedSequenceProducesHandCountedCollectionAndExports
+seeded defect: CollectionDao.addOrIncrement ignores the (scryfall_id,finish) lookup and
+always inserts -> duplicate printing rows, the "bolt x2" assertion cannot hold.
+device run: "Error in scannedSequenceProducesHandCountedCollectionAndExports ... Tests run: 5, Failures: 1"

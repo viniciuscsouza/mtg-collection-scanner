@@ -1,0 +1,5 @@
+FAIL MatchingPriorityTest.footerSetWithoutNumberFallsToFuzzyNameWithSetHint
+seeded defect: MatchingEngine set-rows fallback removed ("if (requireSet != null && false)")
+-> the name fallback left the known set and found nothing; the property "a name read
+used with a known set stays inside that set" is what the test lost.
+device run recorded in .100x/must-not-break/properties-red.txt ("Error in footerSet..., Failures: 1")

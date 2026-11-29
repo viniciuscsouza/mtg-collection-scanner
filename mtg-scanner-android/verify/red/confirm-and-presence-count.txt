@@ -1,0 +1,11 @@
+FAIL confirm-and-presence-count — seeded defect caught
+FAIL CoreRulesTest > stillCardCountsOnceAndReappearsOnlyAfterTheCardLeaves FAILED
+FAIL CoreRulesTest > stillCardCountsOnceAndReappearsOnlyAfterTheCardLeaves FAILED
+FAIL Error in footerSetWithoutNumberFallsToFuzzyNameWithSetHint(com.mtgscanner.MatchingPriorityTest):
+CoreRulesTest > stillCardCountsOnceAndReappearsOnlyAfterTheCardLeaves FAILED
+    java.lang.AssertionError at CoreRulesTest.kt:54
+
+--
+CoreRulesTest > stillCardCountsOnceAndReappearsOnlyAfterTheCardLeaves FAILED
+8 tests completed, 4 failed
+Error in footerSetWithoutNumberFallsToFuzzyNameWithSetHint(com.mtgscanner.MatchingPriorityTest):
