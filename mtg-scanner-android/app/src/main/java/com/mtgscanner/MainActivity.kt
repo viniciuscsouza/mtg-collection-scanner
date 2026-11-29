@@ -82,6 +82,32 @@ class MainActivity : ComponentActivity() {
             else ui.value = ui.value.copy(status = "CAMERA NEGADA - TOQUE PARA LIBERAR")
         }
 
+    private var pendingExport: com.mtgscanner.domain.export.ExportWriters.Exported? = null
+
+    // Owner asked to keep the CSV on the device, not only hand it to another app.
+    // Storage Access Framework: the system picker chooses the destination (Downloads,
+    // SD, anywhere), so no MANAGE/READ storage permission is needed.
+    private val saveDocument =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val exported = pendingExport ?: return@registerForActivityResult
+            lifecycleScope.launch {
+                val result = withContext(Dispatchers.IO) {
+                    runCatching {
+                        contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(exported.content.toByteArray())
+                        } ?: error("no stream")
+                    }
+                }
+                android.widget.Toast.makeText(
+                    this@MainActivity,
+                    if (result.isSuccess) "SALVO: ${exported.filename}" else "FALHA AO SALVAR",
+                    android.widget.Toast.LENGTH_LONG,
+                ).show()
+                Log.i("EXPORT", "save ${exported.filename} ok=${result.isSuccess} uri=$uri")
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         previewView = PreviewView(this).apply {
@@ -172,9 +198,9 @@ class MainActivity : ComponentActivity() {
                     Dialog(onDismissRequest = { showExport.value = false }) {
                         ExportSheet(
                             onDismiss = { showExport.value = false },
-                            onPick = { format ->
+                            onPick = { format, save ->
                                 showExport.value = false
-                                exportAndShare(container, format)
+                                exportAndShare(container, format, save)
                             },
                         )
                     }
@@ -189,7 +215,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun exportAndShare(container: AppContainer, format: String) {
+    private fun exportAndShare(container: AppContainer, format: String, save: Boolean) {
         lifecycleScope.launch {
             val items = withContext(Dispatchers.IO) {
                 container.collectionRepository.observe().first()
@@ -201,14 +227,19 @@ class MainActivity : ComponentActivity() {
             val dir = File(cacheDir, "exports").apply { mkdirs() }
             val file = File(dir, exported.filename)
             withContext(Dispatchers.IO) { file.writeText(exported.content) }
-            val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", file)
-            val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                type = "text/csv"
-                putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(android.content.Intent.createChooser(share, exported.filename))
             Log.i("EXPORT", "${exported.filename} rows=${items.size} bytes=${exported.content.length}")
+            if (save) {
+                pendingExport = exported
+                saveDocument.launch(exported.filename)
+            } else {
+                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", file)
+                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/csv"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(android.content.Intent.createChooser(share, exported.filename))
+            }
         }
     }
 
