@@ -22,26 +22,32 @@ distingue foil com confiabilidade; a escolha é sua, e foil/nonfoil viram linhas
 ## Interface
 
 - **Abertura**: tile do app centrado sobre branco + nome `MTG Collection Scanner` + linha de
-  status real (`CATALOGO PRONTO`, ~0,6s no mínimo). Ícone do launcher = mesmo tile, adaptive
-  (foreground/background em `res/drawable-nodpi`, mipmaps legacy gerados do original em
-  `docs/assets/icon-lab-phone/`).
-- **Scan**: visor 100% livre — sem painéis sobre a área da carta. A moldura fina (branca, como
-  o ícone) persegue a área de texto lida; ao contar, um chip fino desliza abaixo do topo (✓
-  indigo + nome na cor da marca + set/nº/latência) e se apaga sozinho em ~5s. Contador SESSÃO
-  embaixo-esquerdo; pills por ícone embaixo-direito: foil, desfazer (cinza até a primeira
-  carta), simular (só debug), pausar. Uma legenda em pill próprio orienta o enquadramento só
-  até a primeira carta da sessão (no vivo, gradiente não promete contraste).
-- **Coleção**: barra `‹ COLEÇÃO · totais à direita`, pílulas de quantidade (na cor da marca
-  quando foil), hairlines, editor `− 1 / + 1 / REMOVER` ao tocar a linha, estado vazio
-  desenhado, e LIMPAR agora pede confirmação com os números reais.
-- **Export**: bottom sheet do Material: escolha MANABOX/MOXFIELD (radios com as colunas de
-  cada um), segmento SALVAR/COMPARTILHAR, ação primária indigo com texto branco.
-- **Tema**: cores e tipografia centralizadas em `ui/Theme.kt` (identidade do ícone: branco
-  `#FFFFFF`, índigo `#1D3498` como única cor de marca — 10,6:1 com branco em ambos os sentidos;
-  violeta `#513792` secundária, lavanda só decorativa; monospace em três escalas 11/13/40sp).
-  `forceDarkAllowed=false` no tema da janela: o night mode do MIUI/Android 10 invertia as cores
-  do app real (título fantasma no splash). Capturas: `.100x/shots/redesign-*.png` +
-  `device-identity-final.png`/`device-real-card-frame.png` no aparelho físico.
+  status só enquanto algo está pendente (ex.: `INSTALANDO CATALOGO xx MB`; ~0,6s de splash no
+  mínimo). Ícone do launcher = mesmo tile, adaptive (foreground/background em
+  `res/drawable-nodpi`, mipmaps legacy 48/72/96/144/192 px), tudo regenerado do original
+  `docs/assets/icon-lab-phone/phone-icon-25-phone-fan-viewfinder.png` por
+  `scripts/gen_launcher_icons.py`.
+- **Scan**: visor 100% livre — a moldura fina (branca, como o ícone) persegue a área de texto
+  lida. HUD em tinta índigo `#171233` nas faixas superior e inferior: no topo, só `COLEÇÃO`
+  (direita) e status quando acionável — os antigos `OFFLINE`, `CATALOGO PRONTO`,
+  `SCAN CONTÍNUO` e a legenda de enquadramento saíram; ao contar, um chip em pill tinta desliza
+  abaixo do topo (✓ lavanda + nome branco + set/nº/latência muted) e se apaga sozinho em ~5s.
+  Contador SESSÃO a 24sp embaixo-esquerdo; pills translúcidos embaixo-direito: switch foil,
+  desfazer (apagado até a primeira carta), simular (só debug), pausar/retomar (o próprio glifo
+  diz o estado). Barras do sistema por tela via `SystemBarStyle()` (splash claro, HUD escuro).
+- **Coleção**: header e footer em tinta índigo (`‹ COLEÇÃO` + totais à direita;
+  `EXPORTAR CSV` / `LIMPAR`), meio branco = dados: pílulas de quantidade (cor da marca quando
+  foil), hairlines, editor `− 1 / + 1 / REMOVER` ao tocar a linha, estado vazio desenhado, e
+  LIMPAR pede confirmação com os números reais.
+- **Export**: bottom sheet do Material (claro): escolha MANABOX/MOXFIELD (radios com as colunas
+  de cada um), segmento SALVAR/COMPARTILHAR, ação primária indigo com texto branco.
+- **Tema**: "Indigo HUD" — cores e tipografia só em `ui/Theme.kt` (branco `#FFFFFF`, índigo
+  `#1D3498` como único acento, 10,5:1 sobre branco; tinta `#171233` das barras com texto
+  15,9:1, secundário 8,9:1, perigo 7,9:1; violeta secundária, lavanda só decorativa; monospace
+  em readout 11/13sp, display 18sp, contador 24sp). Medição e rationale em
+  `docs/ui-theme-indigo-hud.md`. `forceDarkAllowed=false` no tema da janela: o night mode do
+  MIUI/Android 10 invertia as cores do app real (título fantasma no splash). Capturas:
+  `.100x/shots/redesign-*.png` (+ `redesign-launcher-icon.png`, a gaveta do emulador).
 
 ## Comandos
 

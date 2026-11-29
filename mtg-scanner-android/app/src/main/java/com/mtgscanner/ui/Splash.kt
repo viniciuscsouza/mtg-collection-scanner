@@ -26,6 +26,7 @@ import com.mtgscanner.R
  */
 @Composable
 fun SplashScreen(status: String) {
+    SystemBarStyle(dark = false)
     Column(
         Modifier
             .fillMaxSize()

@@ -27,13 +27,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.mtgscanner.data.collection.CollectionItem
 
 /**
- * Collection screen, redesigned: thin top bar (back, title, totals right), rows with a
- * quantity chip and instrument metadata, hairlines between rows, and a designed empty
- * state that echoes the viewfinder frame. Row tap opens the inline +/- editor.
+ * Collection screen: an ink header band (back, title, totals) and an ink footer band
+ * (export/clear) bracket a light list - the same HUD frame as the scan screen, so the
+ * white middle belongs to the data. Rows keep the quantity chip and instrument
+ * metadata, hairlines between them, and the designed empty state that echoes the
+ * viewfinder frame. Row tap opens the inline +/- editor.
  */
 @Composable
 fun CollectionScreen(
@@ -50,31 +53,32 @@ fun CollectionScreen(
     var editingId by remember { mutableStateOf<Long?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
 
+    SystemBarStyle(dark = true)
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .systemBarsPadding(),
+            .background(MaterialTheme.colorScheme.background),
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .background(Ink.Bar.copy(alpha = 0.97f))
+                .systemBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onBack() }) {
-                Text("‹", style = MaterialTheme.typography.titleLarge, color = Ink.Accent)
+                Text("‹", style = MaterialTheme.typography.titleLarge, color = Ink.Lavender)
                 Spacer(Modifier.width(6.dp))
-                Text("COLEÇÃO", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground)
+                Text("COLEÇÃO", style = MaterialTheme.typography.titleLarge, color = Ink.BarText)
             }
             Text(
                 text = "$uniques ÚNICAS · $copies CÓPIAS",
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Ink.BarMuted,
             )
         }
-        HorizontalDivider(color = Ink.Outline, thickness = 1.dp, modifier = Modifier.padding(horizontal = 16.dp))
 
         if (items.isEmpty()) {
             Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
@@ -130,11 +134,15 @@ fun CollectionScreen(
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(16.dp),
+            Modifier
+                .fillMaxWidth()
+                .background(Ink.Bar.copy(alpha = 0.97f))
+                .systemBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            WideButton("EXPORTAR CSV", modifier = Modifier.weight(1f)) { onExport() }
-            WideButton("LIMPAR", danger = true, modifier = Modifier.weight(1f)) { confirmClear = true }
+            WideButton("EXPORTAR CSV", onDark = true, modifier = Modifier.weight(1f)) { onExport() }
+            WideButton("LIMPAR", danger = true, onDark = true, modifier = Modifier.weight(1f)) { confirmClear = true }
         }
     }
 
@@ -201,20 +209,30 @@ private fun MiniButton(label: String, danger: Boolean = false, onClick: () -> Un
 private fun WideButton(
     label: String,
     danger: Boolean = false,
+    onDark: Boolean = false,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val bg = when {
+        onDark && danger -> Ink.Danger.copy(alpha = 0.38f)
+        onDark -> Color(0x2EFFFFFF)
+        danger -> Ink.Danger.copy(alpha = 0.16f)
+        else -> MaterialTheme.colorScheme.surfaceVariant
+    }
+    val fg = when {
+        onDark && danger -> Ink.DangerOnDark
+        onDark -> Ink.BarText
+        danger -> Ink.Danger
+        else -> MaterialTheme.colorScheme.onSurface
+    }
     Box(
         modifier
-            .background(
-                if (danger) Ink.Danger.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
-                panelShape,
-            )
+            .background(bg, panelShape)
             .clickable { onClick() }
-            .padding(vertical = 15.dp),
+            .padding(vertical = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = MaterialTheme.typography.labelLarge, color = if (danger) Ink.Danger else MaterialTheme.colorScheme.onSurface)
+        Text(label, style = MaterialTheme.typography.labelLarge, color = fg)
     }
 }
 

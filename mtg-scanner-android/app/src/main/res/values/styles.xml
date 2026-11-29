@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Light window base: the app identity is white/indigo; the old dark Material
-         window produced a black flash before the splash drew. -->
+         window produced a black flash before the splash drew. The system bars start
+         white for the splash and go ink with the HUD - SystemBarStyle owns the
+         per-screen look at runtime; these values only cover API 26..34 pre-compose. -->
     <style name="AppTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
         <!-- The product identity is white/indigo by decision; MIUI/Android-10 night mode
              would force-dark-invert Theme.Material apps (ghost title on the splash). -->
