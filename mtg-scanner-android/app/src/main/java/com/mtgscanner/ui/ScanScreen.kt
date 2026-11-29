@@ -224,30 +224,29 @@ fun ScanScreen(
                         color = MaterialTheme.colorScheme.onBackground,
                     )
                 }
-                Spacer(Modifier.width(16.dp))
+                Spacer(Modifier.width(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (foil) "FOIL" else "NÃO-FOIL",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                    Spacer(Modifier.width(4.dp))
-                    Switch(
-                        checked = foil,
-                        onCheckedChange = { onToggleFoil() },
-                        colors = SwitchDefaults.colors(
-                            checkedTrackColor = Ink.Accent,
-                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                            checkedThumbColor = Ink.Bg,
-                        ),
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = if (foil) "FOIL" else "NÃO-FOIL",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                        Switch(
+                            checked = foil,
+                            onCheckedChange = { onToggleFoil() },
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = Ink.Accent,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                                checkedThumbColor = Ink.Bg,
+                            ),
+                        )
+                    }
                     Spacer(Modifier.width(6.dp))
                     IconPill(onClick = onUndo, enabled = state.accepted > 0) { UndoGlyph(it) }
-                    Spacer(Modifier.width(8.dp))
                     if (com.mtgscanner.BuildConfig.SIMULATION) {
                         IconPill(onClick = onSimulate) { SparkGlyph(it) }
-                        Spacer(Modifier.width(8.dp))
                     }
                     IconPill(onClick = onTogglePause) {
                         if (paused) PlayGlyph(it) else PauseGlyph(it)
@@ -340,7 +339,7 @@ private fun IconPill(
 ) {
     Box(
         Modifier
-            .size(46.dp)
+            .size(42.dp)
             .background(
                 if (enabled) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)
                 else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.40f),
@@ -349,7 +348,7 @@ private fun IconPill(
             .clickable(enabled = enabled) { onClick() },
         contentAlignment = Alignment.Center,
     ) {
-        glyph(Modifier.size(22.dp))
+        glyph(Modifier.size(20.dp))
     }
 }
 
