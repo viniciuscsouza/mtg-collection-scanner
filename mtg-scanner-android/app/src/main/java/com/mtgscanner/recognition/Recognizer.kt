@@ -35,6 +35,7 @@ class Recognizer {
         val ms = (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000.0
         warmedUp = true
         val h = bitmap.height.toFloat()
+        val w = bitmap.width.toFloat()
         val lines = text.textBlocks.flatMap { block ->
             block.lines.mapNotNull { line ->
                 val box = line.boundingBox ?: return@mapNotNull null
@@ -43,6 +44,8 @@ class Recognizer {
                     top = box.top / h,
                     bottom = box.bottom / h,
                     height = box.height() / h,
+                    left = box.left / w,
+                    right = box.right / w,
                 )
             }
         }

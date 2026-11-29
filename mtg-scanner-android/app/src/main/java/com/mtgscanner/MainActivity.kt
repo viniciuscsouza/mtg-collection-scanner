@@ -299,14 +299,15 @@ class MainActivity : ComponentActivity() {
                 val t0 = System.nanoTime()
                 val identity = e.onFrame(bmp)
                 val ms = (System.nanoTime() - t0) / 1_000_000.0
-                // Only touch the UI state when a card was accepted, not every frame.
-                if (identity != null) {
-                    ui.value = ui.value.copy(
-                        last = identity,
-                        accepted = e.acceptedCount,
-                        lastMs = ms,
-                    )
-                }
+                // The floating box updates on every processed frame (2-3 Hz), accepted or not:
+                // its presence is the alignment signal, its green flash is the count signal.
+                ui.value = ui.value.copy(
+                    lastMs = ms,
+                    cardBox = e.lastCardBox,
+                    frameAspect = e.lastFrameAspect,
+                    last = identity ?: ui.value.last,
+                    accepted = e.acceptedCount,
+                )
                 bmp.recycle()
             } catch (t: Throwable) {
                 Log.e("SCAN", "frame failed", t)

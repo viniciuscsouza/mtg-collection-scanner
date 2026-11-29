@@ -39,6 +39,8 @@ data class ScanUiState(
     val last: CardIdentity? = null,
     val accepted: Int = 0,
     val lastMs: Double = 0.0,
+    val cardBox: com.mtgscanner.scan.NRect? = null,
+    val frameAspect: Float = 0.56f,
 )
 
 /**
@@ -68,7 +70,7 @@ fun ScanScreen(
             },
             modifier = Modifier.fillMaxSize(),
         )
-        Reticle(Modifier.fillMaxSize())
+        FloatingBox(state)
 
         Column(
             Modifier
@@ -181,24 +183,52 @@ fun ScanScreen(
 }
 
 @Composable
-private fun Reticle(modifier: Modifier) {
-    Canvas(modifier) {
-        val corner = size.minDimension * 0.11f
-        val inset = size.minDimension * 0.15f
-        val c = Color.White.copy(alpha = 0.5f)
-        val w = 5f
-        val top = inset
-        val bottom = size.height - inset
-        val left = inset
-        val right = size.width - inset
-        drawLine(c, Offset(left, top), Offset(left + corner, top), w)
-        drawLine(c, Offset(left, top), Offset(left, top + corner), w)
-        drawLine(c, Offset(right, top), Offset(right - corner, top), w)
-        drawLine(c, Offset(right, top), Offset(right, top + corner), w)
-        drawLine(c, Offset(left, bottom), Offset(left + corner, bottom), w)
-        drawLine(c, Offset(left, bottom), Offset(left, bottom - corner), w)
-        drawLine(c, Offset(right, bottom), Offset(right - corner, bottom), w)
-        drawLine(c, Offset(right, bottom), Offset(right, bottom - corner), w)
+private fun FloatingBox(state: ScanUiState) {
+    val flash = remember { mutableStateOf(false) }
+    LaunchedEffect(state.accepted) {
+        if (state.accepted > 0) {
+            flash.value = true
+            kotlinx.coroutines.delay(450)
+            flash.value = false
+        }
+    }
+    Canvas(Modifier.fillMaxSize()) {
+        val box = state.cardBox
+        if (box == null) {
+            // nothing readable: faint fixed guides, so the empty frame still says "put the
+            // card inside this"
+            val inset = size.minDimension * 0.16f
+            val corner = size.minDimension * 0.09f
+            val c = Color.White.copy(alpha = 0.28f)
+            val pts = listOf(
+                Triple(Offset(inset, inset * 2), Offset(inset + corner, inset * 2), Offset(inset, inset * 2 + corner)),
+                Triple(Offset(size.width - inset, inset * 2), Offset(size.width - inset - corner, inset * 2), Offset(size.width - inset, inset * 2 + corner)),
+                Triple(Offset(inset, size.height - inset), Offset(inset + corner, size.height - inset), Offset(inset, size.height - inset - corner)),
+                Triple(Offset(size.width - inset, size.height - inset), Offset(size.width - inset - corner, size.height - inset), Offset(size.width - inset, size.height - inset - corner)),
+            )
+            for ((a, b, d) in pts) { drawLine(c, a, b, 4f); drawLine(c, a, d, 4f) }
+            return@Canvas
+        }
+        val viewAspect = size.width / size.height
+        val v = com.mtgscanner.scan.CardBox.mapToView(box, state.frameAspect, viewAspect)
+        val l = v.left * size.width
+        val t = v.top * size.height
+        val r = v.right * size.width
+        val b = v.bottom * size.height
+        val w = (r - l).coerceAtLeast(1f)
+        val h = (b - t).coerceAtLeast(1f)
+        val corner = minOf(w, h) * 0.18f
+        val color = if (flash.value) Panel.Signal else Color.White.copy(alpha = 0.75f)
+        val lw = if (flash.value) 8f else 5f
+        // four L corners chasing the card
+        drawLine(color, Offset(l, t), Offset(l + corner, t), lw)
+        drawLine(color, Offset(l, t), Offset(l, t + corner), lw)
+        drawLine(color, Offset(r, t), Offset(r - corner, t), lw)
+        drawLine(color, Offset(r, t), Offset(r, t + corner), lw)
+        drawLine(color, Offset(l, b), Offset(l + corner, b), lw)
+        drawLine(color, Offset(l, b), Offset(l, b - corner), lw)
+        drawLine(color, Offset(r, b), Offset(r - corner, b), lw)
+        drawLine(color, Offset(r, b), Offset(r, b - corner), lw)
     }
 }
 

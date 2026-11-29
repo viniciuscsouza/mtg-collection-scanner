@@ -23,6 +23,10 @@ class ScanEngine(
     private val budget: FrameBudget = FrameBudget(frameIntervalMillis, clock),
 ) {
     private var missLogCounter = 0
+    var lastCardBox: NRect? = null
+        private set
+    var lastFrameAspect: Float = 0.56f
+        private set
     val acceptedCount: Int get() = session.acceptedCount
     val lastIdentity: CardIdentity? get() = session.lastIdentity
 
@@ -33,7 +37,9 @@ class ScanEngine(
     /** Feed one decoded, rotation-corrected frame. Returns the identity if it was counted. */
     suspend fun onFrame(bitmap: Bitmap): CardIdentity? {
         val scaled = downscale(bitmap, 720)
+        lastFrameAspect = scaled.width.toFloat() / scaled.height
         val frame = recognizer.recognize(scaled)
+        lastCardBox = CardBox.fromLines(frame.lines)
         val footer = frame.lines.filter { it.bottom > 0.86f }
         var identity = engine.matchFooter(footer)
         var cropLines: List<com.mtgscanner.match.OcrLine>? = null
@@ -47,6 +53,17 @@ class ScanEngine(
                 cropLines = cropFrame.lines
                 if (crop !== scaled) crop.recycle()
                 identity = engine.matchFooter(cropLines)
+                if (identity != null) {
+                    // the crop pass found the footer the full pass missed; widen the box to it
+                    val cropBox = CardBox.fromLines(cropLines)
+                    if (cropBox != null) {
+                        val mapped = NRect(
+                            cropBox.left, (0.78f + cropBox.top * 0.22f),
+                            cropBox.right, (0.78f + cropBox.bottom * 0.22f),
+                        )
+                        lastCardBox = CardBox.union(lastCardBox, mapped)
+                    }
+                }
             }
         }
         // Brief priority: exact set+number first; names only as fallback.

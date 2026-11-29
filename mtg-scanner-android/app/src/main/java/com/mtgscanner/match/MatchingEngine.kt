@@ -16,7 +16,14 @@ data class CardIdentity(
 enum class Stage { SET_NUMBER, FUZZY_NAME_SET, FUZZY_NAME }
 
 /** A parsed OCR line with its position in the analyzed frame, normalized 0..1 in both axes. */
-data class OcrLine(val text: String, val top: Float, val bottom: Float, val height: Float)
+data class OcrLine(
+    val text: String,
+    val top: Float,
+    val bottom: Float,
+    val height: Float,
+    val left: Float = 0f,
+    val right: Float = 1f,
+)
 
 /**
  * Three-stage matcher, in the priority order fixed by the brief:
