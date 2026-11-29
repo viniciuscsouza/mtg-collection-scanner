@@ -20,3 +20,6 @@ ts	id	event	commit	hash	note	result
 2026-11-29T17:47:57Z	unique-printing-key	run	81cf41e	1ed946171d3ca65c	exit 0, 3.3 s	holds
 2026-11-29T17:48:01Z	exact-beats-fuzzy	run	81cf41e	82876af30bc089e9	exit 0, 3.3 s	holds
 2026-11-29T17:48:04Z	footer-parsing-classes	run	81cf41e	82876af30bc089e9	exit 0, 3.2 s	holds
+2026-11-29T18:13:07Z	box-view-mapping	add	32fc646	41a9ca2634ba460d	the OCR text-area box maps through the FILL_CENTER crop so its center stays at the view center and nothing escapes 0..1	unchecked
+2026-11-29T18:13:07Z	box-view-mapping	run	32fc646	41a9ca2634ba460d	exit 0, 1.9 s	holds
+2026-11-29T18:14:13Z	box-view-mapping	run	32fc646	41a9ca2634ba460d	exit 0, 1.3 s	holds

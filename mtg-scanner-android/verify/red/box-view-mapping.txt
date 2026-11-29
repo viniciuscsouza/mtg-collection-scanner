@@ -1,0 +1,4 @@
+seeded defect: CardBox.mapToView fill-scale inverted (frame/view instead of view/frame)
+run: ./gradlew :app:testDebugUnitTest --tests 'com.mtgscanner.CardBoxTest' on a throwaway copy
+
+FAIL com.mtgscanner.CardBoxTest.centerBoxMapsToCenterUnderPortraitCrop: java.lang.AssertionError
