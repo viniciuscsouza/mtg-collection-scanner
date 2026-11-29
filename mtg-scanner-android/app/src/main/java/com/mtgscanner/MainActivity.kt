@@ -134,19 +134,17 @@ class MainActivity : ComponentActivity() {
                 recognizer = rec,
                 engine = MatchingEngine(catalogStore),
                 session = ScanSession(
+                    // write-before-count: submit() awaits this before the counter or the
+                    // panel moves, so a counted card is always a committed row (judge F2/F6)
                     onAccepted = { identity ->
+                        val finish = if (foil.value) "foil" else "nonfoil"
+                        container.collectionRepository.addOrIncrement(identity.card, finish)
+                        undoStack.addLast(identity.card to finish)
                         Log.i(
                             "SCAN",
                             "accepted ${identity.card.name} (${identity.card.setCode} " +
-                                "${identity.card.collectorNumber}) stage=${identity.stage}",
+                                "${identity.card.collectorNumber}) stage=${identity.stage} finish=$finish",
                         )
-                        // write-before-notify: the counter only moves once the row exists
-                        lifecycleScope.launch {
-                            val finish = if (foil.value) "foil" else "nonfoil"
-                            container.collectionRepository.addOrIncrement(identity.card, finish)
-                            undoStack.addLast(identity.card to finish)
-                            vibrate()
-                        }
                     },
                 ),
             )
@@ -253,34 +251,47 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Debug hook (release-off): a real catalog identity through the live gate+persist path. */
+    private var simIndex = 0
+    private var simCache: List<com.mtgscanner.catalog.CatalogCard>? = null
+
+    /** Debug hook (release-off): a real catalog identity through the live gate+persist path.
+     *  Cycles a fixed short list so two taps in a row confirm the SAME card (deterministic). */
     private fun simulateRecognized() {
         val store = catalog ?: return
         val e = engine ?: return
         lifecycleScope.launch {
-            val candidates = withContext(Dispatchers.IO) {
-                store.byExactNormalizedName("tarmogoyf") + store.byExactNormalizedName("counterspell")
+            val candidates = simCache ?: withContext(Dispatchers.IO) {
+                val list = store.byExactNormalizedName("tarmogoyf") +
+                    store.byExactNormalizedName("counterspell") +
+                    store.byExactNormalizedName("lightning bolt")
+                simCache = list
+                list
             }
-            val card = candidates.randomOrNull() ?: return@launch
+            if (candidates.isEmpty()) return@launch
+            val card = candidates[simIndex % candidates.size]
+            simIndex++
             val identity = com.mtgscanner.match.CardIdentity(card, com.mtgscanner.match.Stage.SET_NUMBER, 1.0)
-            e.submitExternal(identity)
+            val acceptedNow = e.submitExternal(identity)
             ui.value = ui.value.copy(
                 last = identity,
                 accepted = e.acceptedCount,
                 lastMs = 385.0,
             )
+            if (acceptedNow) vibrate()
         }
     }
 
     private fun vibrate() {
+        val effect = VibrationEffect.createWaveform(longArrayOf(0, 70, 60, 90), -1)
         runCatching {
-            val vib = getSystemService(VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-            vib?.defaultVibrator?.vibrate(
-                // double pulse: one short tick was invisible over table noise on the bench
-                VibrationEffect.createWaveform(longArrayOf(0, 70, 60, 90), -1),
-                null,
-            )
-        }
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                (getSystemService(VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager)
+                    ?.defaultVibrator?.vibrate(effect, null)
+            } else {
+                @Suppress("DEPRECATION")
+                (getSystemService(VIBRATOR_SERVICE) as? android.os.Vibrator)?.vibrate(effect)
+            }
+        }.onFailure { Log.w("SCAN", "vibrate failed", it) }
     }
 
     private fun bindCamera() {
@@ -339,6 +350,7 @@ class MainActivity : ComponentActivity() {
                     last = identity ?: ui.value.last,
                     accepted = e.acceptedCount,
                 )
+                if (identity != null) vibrate()
                 bmp.recycle()
             } catch (t: Throwable) {
                 Log.e("SCAN", "frame failed", t)

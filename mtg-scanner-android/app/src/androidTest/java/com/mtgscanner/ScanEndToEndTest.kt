@@ -52,7 +52,7 @@ class ScanEndToEndTest {
         return ScanSession(
             gate = gate,
             requiredMisses = 4,
-            onAccepted = { identity -> runBlocking { onAccepted(identity) } },
+            onAccepted = onAccepted,
         )
     }
 
@@ -92,19 +92,22 @@ class ScanEndToEndTest {
         assertEquals(2, repo.uniqueCount())
         assertEquals(4, repo.totalCopies())
 
-        // export mirrors the collection exactly: hand-written expected files
+        // export mirrors the collection exactly: hand-written expected files (documented schemas)
         val itemsSorted = items
         val moxfield = ExportWriters.toMoxfield(itemsSorted).content
         assertEquals(
-            "1 Counterspell* (DMR) 45\n1 Counterspell (DMR) 45\n2 Lightning Bolt (M14) 237\n",
+            "\"Count\",\"Name\",\"Edition\",\"Condition\",\"Language\",\"Foil\",\"Collector Number\"\n" +
+                "\"1\",\"Counterspell\",\"DMR\",\"\",\"en\",\"TRUE\",\"45\"\n" +
+                "\"1\",\"Counterspell\",\"DMR\",\"\",\"en\",\"FALSE\",\"45\"\n" +
+                "\"2\",\"Lightning Bolt\",\"M14\",\"\",\"en\",\"FALSE\",\"237\"\n",
             moxfield,
         )
         val manabox = ExportWriters.toManaBox(itemsSorted).content
         assertEquals(
-            "Name,Quantity,Set,Collector Number,Foil,Language\n" +
-                "Counterspell,1,DMR,45,Yes,en\n" +
-                "Counterspell,1,DMR,45,No,en\n" +
-                "Lightning Bolt,2,M14,237,No,en\n",
+            "Name,Quantity,Set code,Collector number,Foil,Language\n" +
+                "Counterspell,1,DMR,45,foil,en\n" +
+                "Counterspell,1,DMR,45,normal,en\n" +
+                "Lightning Bolt,2,M14,237,normal,en\n",
             manabox,
         )
 
@@ -119,6 +122,6 @@ class ScanEndToEndTest {
         repo.clear()
         assertEquals(0, repo.uniqueCount())
         assertEquals(0, repo.totalCopies())
-        assertEquals("Name,Quantity,Set,Collector Number,Foil,Language\n", ExportWriters.toManaBox(emptyList()).content)
+        assertEquals("Name,Quantity,Set code,Collector number,Foil,Language\n", ExportWriters.toManaBox(emptyList()).content)
     }
 }

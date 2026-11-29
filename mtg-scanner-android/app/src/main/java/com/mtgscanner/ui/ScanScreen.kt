@@ -154,7 +154,10 @@ fun ScanScreen(
                     Text("SESSÃO", style = PanelType.readout, color = Panel.Mute)
                     Text("%03d".format(state.accepted), style = PanelType.giant, color = Panel.Ink)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(if (foil) "FOIL" else "NÃO-FOIL", style = PanelType.readout, color = Panel.Mute)
                         Switch(
@@ -166,14 +169,11 @@ fun ScanScreen(
                             ),
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
                     if (state.accepted > 0) {
                         PanelButton("UNDO -1") { onUndo() }
-                        Spacer(Modifier.width(8.dp))
                     }
                     if (com.mtgscanner.BuildConfig.SIMULATION) {
                         PanelButton("SIMULAR") { onSimulate() }
-                        Spacer(Modifier.width(8.dp))
                     }
                     PanelButton(if (paused) "RETOMAR" else "PAUSAR") { onTogglePause() }
                 }

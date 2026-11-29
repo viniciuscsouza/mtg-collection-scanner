@@ -21,10 +21,16 @@ fun PanelButton(label: String, danger: Boolean = false, onClick: () -> Unit) {
                 RoundedCornerShape(6.dp),
             )
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(label, style = PanelType.readout, color = if (danger) Panel.Bg else Panel.Ink)
+        Text(
+            label,
+            style = PanelType.readout,
+            color = if (danger) Panel.Bg else Panel.Ink,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 

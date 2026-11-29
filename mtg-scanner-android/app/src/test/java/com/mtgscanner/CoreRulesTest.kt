@@ -49,14 +49,16 @@ class CoreRulesTest {
             CatalogCard(1, "sf-bolt", "Lightning Bolt", "m14", "237", "en", "common", "nonfoil", false, false),
             Stage.SET_NUMBER, 1.0,
         )
-        // hold one card: it is confirmed once and never again
-        repeat(12) { now += 900; session.submit(bolt()) }
-        assertEquals("one still card is one copy", 1, session.acceptedCount)
-        // lift it (frames with no text), then present a second copy: two frames confirm it
-        repeat(4) { session.noteMiss() }
-        assertFalse(session.submit(bolt()))   // sighting 1 is never a count
-        assertTrue(session.submit(bolt()))    // consecutive same sighting confirms
-        assertEquals(2, session.acceptedCount)
+        kotlinx.coroutines.runBlocking {
+            // hold one card: it is confirmed once and never again
+            repeat(12) { now += 900; session.submit(bolt()) }
+            assertEquals("one still card is one copy", 1, session.acceptedCount)
+            // lift it (frames with no text), then present a second copy: two frames confirm it
+            repeat(4) { session.noteMiss() }
+            assertFalse(session.submit(bolt()))   // sighting 1 is never a count
+            assertTrue(session.submit(bolt()))    // consecutive same sighting confirms
+            assertEquals(2, session.acceptedCount)
+        }
     }
 
     @Test
@@ -117,31 +119,37 @@ class CoreRulesTest {
             item(3, "Gisa, Glorious Resurrector", "etr", "195", 1),
         )
         val csv = ExportWriters.toManaBox(items).content
-        val expected = "Name,Quantity,Set,Collector Number,Foil,Language\n" +
-            "Lightning Bolt,4,M14,237,No,en\n" +
-            "Counterspell,2,DMR,45,Yes,en\n" +
-            "\"Gisa, Glorious Resurrector\",1,ETR,195,No,en\n"
+        val expected = "Name,Quantity,Set code,Collector number,Foil,Language\n" +
+            "Lightning Bolt,4,M14,237,normal,en\n" +
+            "Counterspell,2,DMR,45,foil,en\n" +
+            "\"Gisa, Glorious Resurrector\",1,ETR,195,normal,en\n"
         assertEquals(expected, csv)
-        val total = listOf(4, 2, 1).sum()
-        assertEquals("export sum equals collection sum", 7, total)
     }
 
     @Test
-    fun `moxfield export is one line per printing with star for foil`() {
+    fun `moxfield export is the documented 7 column collection csv`() {
         val items = listOf(
             item(1, "Tarmogoyf", "mm2", "147", 3),
             item(2, "Tarmogoyf", "me4", "154", 1, finish = "etched"),
         )
-        val text = ExportWriters.toMoxfield(items).content.trim().lines()
-        assertEquals(2, text.size)
-        assertEquals("3 Tarmogoyf (MM2) 147", text[0])
-        assertEquals("1 Tarmogoyf* (ME4) 154", text[1])
+        val text = ExportWriters.toMoxfield(items).content
+        val expected = "\"Count\",\"Name\",\"Edition\",\"Condition\",\"Language\",\"Foil\",\"Collector Number\"\n" +
+            "\"3\",\"Tarmogoyf\",\"MM2\",\"\",\"en\",\"FALSE\",\"147\"\n" +
+            "\"1\",\"Tarmogoyf\",\"ME4\",\"\",\"en\",\"TRUE\",\"154\"\n"
+        assertEquals(expected, text)
     }
 
     @Test
     fun `empty collection exports nothing but the header`() {
         val manabox = ExportWriters.toManaBox(emptyList()).content
-        assertEquals("only header line", "Name,Quantity,Set,Collector Number,Foil,Language\n", manabox)
-        assertEquals("", ExportWriters.toMoxfield(emptyList()).content)
+        assertEquals(
+            "only header line",
+            "Name,Quantity,Set code,Collector number,Foil,Language\n",
+            manabox,
+        )
+        assertEquals(
+            "\"Count\",\"Name\",\"Edition\",\"Condition\",\"Language\",\"Foil\",\"Collector Number\"\n",
+            ExportWriters.toMoxfield(emptyList()).content,
+        )
     }
 }

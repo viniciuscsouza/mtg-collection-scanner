@@ -99,7 +99,7 @@ class ScanEngine(
     }
 
     /** Debug hook: feed an identity straight through the session gate (same add path). */
-    fun submitExternal(identity: CardIdentity): Boolean = session.submit(identity)
+    suspend fun submitExternal(identity: CardIdentity): Boolean = session.submit(identity)
 
     fun resetSession() = session.clear()
 

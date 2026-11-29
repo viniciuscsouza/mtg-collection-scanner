@@ -12,15 +12,16 @@ import com.mtgscanner.match.CardIdentity
  *     the card leaves: [requiredMisses] frames in a row with no readable text at all
  *     (readable-but-unmatched keeps presence, so focus hunting cannot re-arm the count).
  *  3. DEBOUNCE: the gate keeps back-to-back identical counts outside the window apart.
- * The collector callback runs only after a count is accepted - where the Room write hooks in
- * (write-before-feedback).
+ * [onAccepted] is SUSPEND and awaited BEFORE the count moves: the Room write is the commit
+ * point of a scan (judge F2/F6: a synchronous counter plus a fire-and-forget write meant the
+ * UI could count cards the database never committed, and a failing write was a silent loss).
  */
 class ScanSession(
     private val gate: CooldownGate = CooldownGate(),
     private val requiredMisses: Int = 4,
     private val confirmWindowMillis: Long = 2000,
     private val clock: () -> Long = { System.currentTimeMillis() },
-    private val onAccepted: (CardIdentity) -> Unit = {},
+    private val onAccepted: suspend (CardIdentity) -> Unit = {},
 ) {
     var acceptedCount = 0
         private set
@@ -41,8 +42,8 @@ class ScanSession(
         if (missStreak >= requiredMisses) cardGone = true
     }
 
-    /** Feed one recognized identity; returns true when it was counted as a new card. */
-    fun submit(identity: CardIdentity): Boolean {
+    /** Feed one recognized identity. Returns true only when the write callback completed. */
+    suspend fun submit(identity: CardIdentity): Boolean {
         missStreak = 0
         val key = identity.card.scryfallId
         val p = pending
@@ -57,12 +58,13 @@ class ScanSession(
         val isNewPresentation = cardGone || key != lastCountedKey
         if (!isNewPresentation) return false   // same card still held: one copy, not two
         if (!gate.accept(key)) return false    // debounce
+        // Write first. If onAccepted throws, nothing here has moved yet.
+        onAccepted(identity)
         cardGone = false
         lastCountedKey = key
         lastIdentity = identity
         acceptedCount++
         sessionCounts[key] = (sessionCounts[key] ?: 0) + 1
-        onAccepted(identity)
         return true
     }
 

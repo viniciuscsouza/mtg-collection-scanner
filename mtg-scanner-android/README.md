@@ -7,10 +7,14 @@ sem toque e **sem internet**. A coleção vira CSV pronto para ManaBox e Moxfiel
 ## Como usar
 
 1. Abra o app (tela de Scan já inicia com a câmera).
-2. Aponte a carta para dentro do retângulo, com o rodapé (set • número) visível e legível.
-3. A carta vibrou e apareceu no painel? Pronto, siga para a próxima.
-4. Contou uma a mais? `UNDO -1`. Esqueceu de uma? `+/-` na tela Coleção.
-5. Coleção → Exportar → ManaBox ou Moxfield → compartilhar.
+2. Aponte a carta para dentro da caixa perseguidora, com o rodapé (seta • número • copyright)
+   visível e sem reflexo; segure ~1s.
+3. Contou quando: a caixa piscar verde + vibração dupla + o contador subir. Viu os três,
+   a carta está na coleção — não precisa passar de novo.
+4. Contou uma a mais? `UNDO -1`. Esqueceu de uma? `+/-` na tela Coleção. Apagar tudo pede
+   confirmação.
+5. Coleção → Exportar → escolha o formato e **SALVAR** (grava o .csv onde você escolher no
+   aparelho) ou COMPARTILHAR.
 
 O switch `FOIL` na tela de scan decide o acabamento das próximas cartas (OCR não
 distingue foil com confiabilidade; a escolha é sua, e foil/nonfoil viram linhas separadas).
@@ -49,9 +53,11 @@ distingue foil com confiabilidade; a escolha é sua, e foil/nonfoil viram linhas
   switch FOIL, não pelo OCR.
 - Reconhecimento em câmera real foi validado com uma carta em bancada (luz boa,
   foco estável); pilhas rápidas e má luz ainda pedem sua validação completa.
-- Os formatos de importação do ManaBox/Moxfield seguem o padrão conhecido de decklist
-  (`N Nome (SET) nº`, coluna Foil no CSV); a importação de verdade em cada serviço não
-  foi testada nesta sessão — formato é um módulo único em `domain/export/ExportWriters.kt`.
+- Exporta coleção em CSV no schema **documentado** de importação (lido na rodada de revisão):
+  ManaBox (`Name,Quantity,Set code,Collector number,Foil,Language` com Foil `normal|foil|etched`)
+  e Moxfield (`"Count","Name","Edition","Condition","Language","Foil","Collector Number"`,
+  Condition vazio porque o MVP não rastreia condição). SALVAR usa o seletor do sistema (SAF) —
+  nenhum arquivo sai do aparelho e nenhuma permissão de rede existe.
 
 ## Arquitetura
 

@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,6 +44,7 @@ fun CollectionScreen(
     val uniques = items.map { it.scryfallId }.distinct().size
     val copies = items.sumOf { it.quantity }
     val editingId = remember { mutableStateOf<Long?>(null) }
+    val confirmClear = remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -119,7 +122,27 @@ fun CollectionScreen(
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
         ) {
             PanelButtonWide("EXPORTAR CSV", modifier = Modifier.weight(1f)) { onExport() }
-            PanelButtonWide("LIMPAR TUDO", danger = true, modifier = Modifier.weight(1f)) { onClear() }
+            PanelButtonWide("LIMPAR TUDO", danger = true, modifier = Modifier.weight(1f)) {
+                confirmClear.value = true
+            }
         }
+    }
+
+    if (confirmClear.value) {
+        AlertDialog(
+            onDismissRequest = { confirmClear.value = false },
+            containerColor = Panel.Panel,
+            title = { Text("APAGAR TODA A COLECAO?", color = Panel.Ink) },
+            text = { Text("$copies cartas em $uniques nomes. Isso nao tem desfazer.", color = Panel.Mute) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmClear.value = false
+                    onClear()
+                }) { Text("APAGAR", color = Panel.Danger) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear.value = false }) { Text("CANCELAR", color = Panel.Ink) }
+            },
+        )
     }
 }

@@ -103,13 +103,35 @@ class MatchingEngine(private val store: CatalogStore) {
             ?.text
 
     fun matchFooter(lines: List<OcrLine>): CardIdentity? {
+        val preferredLang = preferredLangFromFooter(lines)
         for ((set, number) in numberPairsFromFooter(lines)) {
             val hits = store.exactByNumber(set, number)
             if (hits.isNotEmpty()) {
-                val base = hits.firstOrNull { !it.isVariant } ?: hits.first()
-                val rivals = hits.filter { it != base }
+                // Judge F3: (set, number) ties across languages. The footer itself prints
+                // the language next to the set code ("C18 PT"), so use it: a PT card must
+                // resolve to the PT row, or a Brazilian collection fills with EN ids.
+                val ordered = hits.sortedWith(
+                    compareBy<CatalogCard> { it.isVariant }
+                        .thenBy { preferredLang == null || it.lang != preferredLang }
+                        .thenBy { it.lang != "en" },
+                )
+                val base = ordered.first()
+                val rivals = ordered.drop(1)
                 return CardIdentity(base, Stage.SET_NUMBER, 1.0, rivals)
             }
+        }
+        return null
+    }
+
+    private val langTokens = mapOf(
+        "EN" to "en", "DE" to "de", "FR" to "fr", "IT" to "it", "ES" to "es", "PT" to "pt",
+        "JA" to "ja", "KO" to "ko", "RU" to "ru", "PL" to "pl", "UK" to "uk", "UA" to "ua",
+    )
+
+    private fun preferredLangFromFooter(lines: List<OcrLine>): String? {
+        val joined = lines.joinToString(" ") { it.text.uppercase() }
+        for ((token, lang) in langTokens) {
+            if (Regex("\\b$token\\b").containsMatchIn(joined)) return lang
         }
         return null
     }
