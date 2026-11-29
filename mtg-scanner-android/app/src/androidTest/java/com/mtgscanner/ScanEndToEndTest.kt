@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -49,6 +51,7 @@ class ScanEndToEndTest {
         val gate = CooldownGate(windowMillis = 750, clock = { fakeNow })
         return ScanSession(
             gate = gate,
+            requiredMisses = 4,
             onAccepted = { identity -> runBlocking { onAccepted(identity) } },
         )
     }
@@ -59,20 +62,26 @@ class ScanEndToEndTest {
     fun scannedSequenceProducesHandCountedCollectionAndExports() = runBlocking {
         val session = newSession { identity -> repo.addOrIncrement(identity.card, "nonfoil") }
 
-        // t=0 first bolt: counted
+        // One card held still: it is confirmed by a second consecutive read, and never again.
         fakeNow = 0
         session.submit(idOf(bolt))
-        // t=100 bolt again inside cooldown: ignored (same physical card still pointed)
-        fakeNow = 100
+        repeat(10) { fakeNow += 900; session.submit(idOf(bolt)) }   // still card re-read for 9s
+        assertEquals("a still card is exactly one copy", 1, repo.totalCopies())
+
+        // Remove the card (frames with no text), then present a second copy: counted after
+        // its own two-frame confirmation. This is "uma unidade de cada" plus the real 2x case.
+        repeat(4) { session.noteMiss() }
         session.submit(idOf(bolt))
-        // t=900 bolt again after window: counted
-        fakeNow = 900
+        assertEquals("a single sighting of a new card is not yet a copy", 1, repo.totalCopies())
         session.submit(idOf(bolt))
-        // t=950 counterspell: different card, never blocked by bolt's cooldown: counted
-        fakeNow = 950
+        assertEquals("a second copy after a real gap counts", 2, repo.totalCopies())
+
+        // A different card is never blocked by another card's presence.
+        repeat(4) { session.noteMiss() }
+        fakeNow += 1000
+        session.submit(idOf(counterspell))
         session.submit(idOf(counterspell))
         // foil counterspell is its own row (the FOIL toggle decides finish at add time)
-        fakeNow = 1200
         repo.addOrIncrement(counterspell, "foil")
 
         val items = repo.observe().first()

@@ -1,0 +1,22 @@
+ts	id	event	commit	hash	note	result
+2026-11-29T17:45:44Z	confirm-and-presence-count	add	81cf41e	2d427e4fc5870f62	a card counts only after two consecutive sightings inside 2s, and a card still in the frame counts exactly once; a re-count needs >=4 frames with no text at all	unchecked
+2026-11-29T17:45:44Z	refusal-writes-nothing	add	81cf41e	2d427e4fc5870f62	a scan the session refuses (unconfirmed, still present, debounced) writes nothing to the collection	unchecked
+2026-11-29T17:46:01Z	export-mirrors-collection	add	81cf41e	ba73cf8219153212	every export has exactly one line per collection row, quantities equal the stored quantity, and the exported sum equals totalCopies; an empty collection exports header-only	unchecked
+2026-11-29T17:46:01Z	unique-printing-key	add	81cf41e	1ed946171d3ca65c	collection state is rows keyed (scryfall_id, finish) with quantity >= 1; addOrIncrement increments exactly one matching row or inserts one new row	unchecked
+2026-11-29T17:46:01Z	exact-beats-fuzzy	add	81cf41e	82876af30bc089e9	an exact (set,collector_number) footer hit is never overridden by a name match, and a name fallback used with a known set only returns cards of that set	unchecked
+2026-11-29T17:46:01Z	footer-parsing-classes	add	81cf41e	82876af30bc089e9	collector candidates come from N/TOTAL before plain numbers, power/toughness is stripped, digit-led set codes parse, and set tokens the catalog does not know yield no pair	unchecked
+2026-11-29T17:46:01Z	frame-budget-liveness	add	81cf41e	a5a65ab99076a9d2	frames are processed no faster than every 400ms and no slower than ~5x that while the camera runs; every accepted count reaches the session counter before the next accepted frame (assumes ML Kit executor returns and the app does not crash)	unchecked
+2026-11-29T17:46:23Z	confirm-and-presence-count	run	81cf41e	2d427e4fc5870f62	exit 0, 2.4 s	holds
+2026-11-29T17:46:25Z	export-mirrors-collection	run	81cf41e	ba73cf8219153212	exit 0, 1.5 s	holds
+2026-11-29T17:46:27Z	frame-budget-liveness	run	81cf41e	a5a65ab99076a9d2	exit 0, 1.6 s	holds
+2026-11-29T17:46:45Z	confirm-and-presence-count	run	81cf41e	2d427e4fc5870f62	exit 0, 1.4 s	holds
+2026-11-29T17:46:47Z	export-mirrors-collection	run	81cf41e	ba73cf8219153212	exit 0, 1.6 s	holds
+2026-11-29T17:46:49Z	frame-budget-liveness	run	81cf41e	a5a65ab99076a9d2	exit 0, 5.8 s	holds
+2026-11-29T17:46:55Z	refusal-writes-nothing	run	81cf41e	2d427e4fc5870f62	exit 0, 8.8 s	holds
+2026-11-29T17:47:04Z	unique-printing-key	run	81cf41e	1ed946171d3ca65c	exit 0, 3.2 s	holds
+2026-11-29T17:47:07Z	exact-beats-fuzzy	run	81cf41e	82876af30bc089e9	exit 0, 3.4 s	holds
+2026-11-29T17:47:11Z	footer-parsing-classes	run	81cf41e	82876af30bc089e9	exit 0, 3.2 s	holds
+2026-11-29T17:47:49Z	refusal-writes-nothing	run	81cf41e	2d427e4fc5870f62	exit 0, 7.9 s	holds
+2026-11-29T17:47:57Z	unique-printing-key	run	81cf41e	1ed946171d3ca65c	exit 0, 3.3 s	holds
+2026-11-29T17:48:01Z	exact-beats-fuzzy	run	81cf41e	82876af30bc089e9	exit 0, 3.3 s	holds
+2026-11-29T17:48:04Z	footer-parsing-classes	run	81cf41e	82876af30bc089e9	exit 0, 3.2 s	holds

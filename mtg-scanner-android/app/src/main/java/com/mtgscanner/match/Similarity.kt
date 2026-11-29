@@ -47,5 +47,5 @@ object Similarity {
     }
 
     private fun wordMatches(q: String, c: String): Boolean =
-        q == c || q.length >= 4 && (c.startsWith(q) || q.startsWith(c) || diceCoefficient(q, c) >= 0.75)
+        q == c || q.length >= 4 && (c.startsWith(q) || q.startsWith(c) || diceCoefficient(q, c) >= 0.7)
 }

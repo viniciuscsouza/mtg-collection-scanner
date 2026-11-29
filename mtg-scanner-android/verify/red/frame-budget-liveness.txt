@@ -1,0 +1,3 @@
+FAIL x4: CoreRulesTest (seeded defect: FrameBudget.due() always true)
+frame-inside-budget assertion failed: 'frame inside 300-500ms budget is skipped'
+plus the jobs-bound assertion. From properties-red run: '8 tests completed, 4 failed'

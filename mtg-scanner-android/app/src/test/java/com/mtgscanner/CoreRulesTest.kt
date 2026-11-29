@@ -1,7 +1,10 @@
 package com.mtgscanner
 
+import com.mtgscanner.catalog.CatalogCard
 import com.mtgscanner.data.collection.CollectionItem
 import com.mtgscanner.domain.export.ExportWriters
+import com.mtgscanner.match.CardIdentity
+import com.mtgscanner.match.Stage
 import com.mtgscanner.scan.CooldownGate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -36,6 +39,25 @@ class CoreRulesTest {
     )
 
     // --- CooldownGate: the brief's 600-900ms rule, with a fake clock ---
+
+    @Test
+    fun stillCardCountsOnceAndReappearsOnlyAfterTheCardLeaves() {
+        var now = 0L
+        val gate = CooldownGate(750, { now })
+        val session = com.mtgscanner.scan.ScanSession(gate, requiredMisses = 4, onAccepted = {})
+        fun bolt() = CardIdentity(
+            CatalogCard(1, "sf-bolt", "Lightning Bolt", "m14", "237", "en", "common", "nonfoil", false, false),
+            Stage.SET_NUMBER, 1.0,
+        )
+        // hold one card: it is confirmed once and never again
+        repeat(12) { now += 900; session.submit(bolt()) }
+        assertEquals("one still card is one copy", 1, session.acceptedCount)
+        // lift it (frames with no text), then present a second copy: two frames confirm it
+        repeat(4) { session.noteMiss() }
+        assertFalse(session.submit(bolt()))   // sighting 1 is never a count
+        assertTrue(session.submit(bolt()))    // consecutive same sighting confirms
+        assertEquals(2, session.acceptedCount)
+    }
 
     @Test
     fun `same card inside window is rejected once`() {

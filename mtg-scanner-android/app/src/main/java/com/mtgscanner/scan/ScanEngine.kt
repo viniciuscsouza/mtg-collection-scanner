@@ -22,6 +22,7 @@ class ScanEngine(
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val budget: FrameBudget = FrameBudget(frameIntervalMillis, clock),
 ) {
+    private var missLogCounter = 0
     val acceptedCount: Int get() = session.acceptedCount
     val lastIdentity: CardIdentity? get() = session.lastIdentity
 
@@ -33,14 +34,50 @@ class ScanEngine(
     suspend fun onFrame(bitmap: Bitmap): CardIdentity? {
         val scaled = downscale(bitmap, 720)
         val frame = recognizer.recognize(scaled)
-        if (scaled !== bitmap) scaled.recycle()
         val footer = frame.lines.filter { it.bottom > 0.86f }
-        // Brief priority: exact set+number, then fuzzy name+set, then fuzzy name alone.
-        val identity = engine.matchFooter(footer)
+        var identity = engine.matchFooter(footer)
+        var cropLines: List<com.mtgscanner.match.OcrLine>? = null
+        if (identity == null) {
+            // Brief: "pre-processamento leve (crop da regiao do collector number)". A small
+            // footer that full-frame OCR misses gets one focused pass: bottom band, upscaled.
+            val crop = footerCrop(scaled)
+            if (crop != null) {
+                val cropFrame = recognizer.recognize(crop)
+                cropLines = cropFrame.lines
+                if (crop !== scaled) crop.recycle()
+                identity = engine.matchFooter(cropLines)
+            }
+        }
+        // Brief priority: exact set+number first; names only as fallback.
+        identity = identity
             ?: engine.matchNameWithSet(frame.lines, engine.setHintFromFooter(footer))
             ?: engine.matchNameOnly(frame.lines)
-            ?: return null
+        if (scaled !== bitmap) scaled.recycle()
+        if (identity == null) {
+            // Presence rule from the bench finding: a still glossy card flickers between
+            // readable footer and none, but its BODY text stays readable. Only frames with
+            // no text at all count as "the card left". Readable-but-unmatched keeps presence,
+            // so a held card never re-arms its own count.
+            val cardVisible = frame.lines.isNotEmpty() || (cropLines?.isNotEmpty() == true)
+            if (!cardVisible) {
+                session.noteMiss()
+                if (missLogCounter++ % 30 == 0) {
+                    android.util.Log.i("SCAN", "empty-frame miss at ${"%.1f".format(frame.ocrMillis)}ms ocr")
+                }
+            }
+            return null
+        }
         return if (session.submit(identity)) identity else null
+    }
+
+    /** Bottom 22% band of the frame, scaled up 2.5x for the tiny collector print. */
+    private fun footerCrop(src: Bitmap): Bitmap? {
+        val top = (src.height * 0.78f).toInt()
+        if (top >= src.height - 8) return null
+        val band = Bitmap.createBitmap(src, 0, top, src.width, src.height - top)
+        val up = Bitmap.createScaledBitmap(band, (band.width * 2.5f).toInt(), (band.height * 2.5f).toInt(), true)
+        band.recycle()
+        return up
     }
 
     /** Debug hook: feed an identity straight through the session gate (same add path). */

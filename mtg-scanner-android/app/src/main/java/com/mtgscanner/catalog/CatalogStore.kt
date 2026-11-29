@@ -35,6 +35,13 @@ class CatalogStore(private val db: SQLiteDatabase) {
         arrayOf(escapeLike(firstWord) + "%", limit.toString()),
     )
 
+    /** All printings of a set (small: 100-400 rows) for the last-resort name comparison. */
+    fun setRows(setCode: String, limit: Int = 2000): List<CatalogCard> = query(
+        "SELECT id, scryfall_id, name, set_code, collector_number, lang, rarity, finishes, is_variant, is_promo " +
+            "FROM cards WHERE set_code = ? LIMIT ?",
+        arrayOf(setCode.lowercase(), limit.toString()),
+    )
+
     /** True if the catalog knows this set code at all (kills false set tokens cheaply). */
     fun setExists(setCode: String): Boolean = db.rawQuery(
         "SELECT 1 FROM cards WHERE set_code = ? LIMIT 1", arrayOf(setCode.lowercase()),

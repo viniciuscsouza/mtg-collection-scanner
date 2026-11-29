@@ -128,8 +128,13 @@ class MatchingEngine(private val store: CatalogStore) {
             }
         }
         val words = norm.split(' ')
-        val candidates = store.namePrefixCandidates(words.first(), limit = 300) +
+        var candidates = store.namePrefixCandidates(words.first(), limit = 300) +
             store.firstWordCandidates(words.first(), limit = 400)
+        if (candidates.isEmpty() && requireSet != null) {
+            // The head of the name was mangled and the set IS known: that set has only a few
+            // hundred rows, so comparing the whole set is affordable and saves the scan.
+            candidates = store.setRows(requireSet)
+        }
         val seen = HashSet<Long>()
         var best: CardIdentity? = null
         for (c in candidates) {

@@ -1,0 +1,5 @@
+FAIL ScanEndToEndTest.scannedSequenceProducesHandCountedCollectionAndExports
+seeded defect: confirmation disabled (ScanSession.submit first-sighting counts) AND
+presence disabled (still card re-counts) - the still-card and single-sighting
+assertions went red. JVM run: stillCardCountsOnceAndReappearsOnlyAfterTheCardLeaves FAILED.
+(refusal of an unconfirmed sighting is exactly what that plant broke)
