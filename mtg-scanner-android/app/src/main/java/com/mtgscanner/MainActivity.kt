@@ -46,8 +46,7 @@ import com.mtgscanner.scan.ScanEngine
 import com.mtgscanner.scan.ScanSession
 import com.mtgscanner.ui.CollectionScreen
 import com.mtgscanner.ui.ExportSheet
-import com.mtgscanner.ui.Panel
-import com.mtgscanner.ui.PanelType
+import com.mtgscanner.ui.MtgTheme
 import com.mtgscanner.ui.ScanScreen
 import com.mtgscanner.ui.ScanUiState
 import kotlinx.coroutines.Dispatchers
@@ -159,7 +158,7 @@ class MainActivity : ComponentActivity() {
             val pausedState by paused.collectAsState()
             val showExport = remember { mutableStateOf(false) }
 
-            Box(Modifier.fillMaxSize().background(Panel.Bg)) {
+            MtgTheme {
                 NavHost(navController = nav, startDestination = "scan") {
                     composable("scan") {
                         ScanScreen(
@@ -193,15 +192,13 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 if (showExport.value) {
-                    Dialog(onDismissRequest = { showExport.value = false }) {
-                        ExportSheet(
-                            onDismiss = { showExport.value = false },
-                            onPick = { format, save ->
-                                showExport.value = false
-                                exportAndShare(container, format, save)
-                            },
-                        )
-                    }
+                    ExportSheet(
+                        onDismiss = { showExport.value = false },
+                        onPick = { format, save ->
+                            showExport.value = false
+                            exportAndShare(container, format, save)
+                        },
+                    )
                 }
             }
         }
