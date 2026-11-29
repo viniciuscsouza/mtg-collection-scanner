@@ -9,8 +9,8 @@ sem toque e **sem internet**. A coleção vira CSV pronto para ManaBox e Moxfiel
 1. Abra o app (tela de Scan já inicia com a câmera).
 2. Aponte a carta para dentro da caixa perseguidora, com o rodapé (seta • número • copyright)
    visível e sem reflexo; segure ~1s.
-3. Contou quando: a caixa piscar verde + vibração dupla + o contador subir. Viu os três,
-   a carta está na coleção — não precisa passar de novo.
+3. Contou quando: a moldura engrossa + vibração dupla + o chip de aceite aparece + o contador
+   subir. Viu o chip, a carta está na coleção — não precisa passar de novo.
 4. Contou uma a mais? `UNDO -1`. Esqueceu de uma? `+/-` na tela Coleção. Apagar tudo pede
    confirmação.
 5. Coleção → Exportar → escolha o formato e **SALVAR** (grava o .csv onde você escolher no
@@ -19,21 +19,29 @@ sem toque e **sem internet**. A coleção vira CSV pronto para ManaBox e Moxfiel
 O switch `FOIL` na tela de scan decide o acabamento das próximas cartas (OCR não
 distingue foil com confiabilidade; a escolha é sua, e foil/nonfoil viram linhas separadas).
 
-## Interface (redesign v2)
+## Interface
 
-- **Scan**: visor 100% livre — sem painéis sobre a área da carta. A moldura fina persegue a
-  área de texto lida; ao contar, um chip fino desliza abaixo do topo (✓ verde + nome âmbar +
-  set/nº/latência) e se apaga sozinho em ~5s. Contador SESSÃO embaixo-esquerdo; pills por ícone
-  embaixo-direito: foil, desfazer (cinza até a primeira carta), simular (só debug), pausar.
-  Uma legenda fina orienta o enquadramento só até a primeira carta da sessão.
-- **Coleção**: barra `‹ COLEÇÃO · totais à direita`, pílulas de quantidade (âmbar quando
-  foil), hairlines, editor `− 1 / + 1 / REMOVER` ao tocar a linha, estado vazio desenhado,
-  e LIMPAR agora pede confirmação com os números reais.
+- **Abertura**: tile do app centrado sobre branco + nome `MTG Collection Scanner` + linha de
+  status real (`CATALOGO PRONTO`, ~0,6s no mínimo). Ícone do launcher = mesmo tile, adaptive
+  (foreground/background em `res/drawable-nodpi`, mipmaps legacy gerados do original em
+  `docs/assets/icon-lab-phone/`).
+- **Scan**: visor 100% livre — sem painéis sobre a área da carta. A moldura fina (branca, como
+  o ícone) persegue a área de texto lida; ao contar, um chip fino desliza abaixo do topo (✓
+  indigo + nome na cor da marca + set/nº/latência) e se apaga sozinho em ~5s. Contador SESSÃO
+  embaixo-esquerdo; pills por ícone embaixo-direito: foil, desfazer (cinza até a primeira
+  carta), simular (só debug), pausar. Uma legenda em pill próprio orienta o enquadramento só
+  até a primeira carta da sessão (no vivo, gradiente não promete contraste).
+- **Coleção**: barra `‹ COLEÇÃO · totais à direita`, pílulas de quantidade (na cor da marca
+  quando foil), hairlines, editor `− 1 / + 1 / REMOVER` ao tocar a linha, estado vazio
+  desenhado, e LIMPAR agora pede confirmação com os números reais.
 - **Export**: bottom sheet do Material: escolha MANABOX/MOXFIELD (radios com as colunas de
-  cada um), segmento SALVAR/COMPARTILHAR, ação primária âmbar.
-- **Tema**: cores e tipografia centralizadas em `ui/Theme.kt` (Instrument panel: fundo
-  `#0A101C`, âmbar `#D4A72C` só no que importa, verde `#4ADE80` só em estado bom; monospace
-  em três escalas 11/13/40sp). Capturas: `.100x/shots/redesign-*.png`.
+  cada um), segmento SALVAR/COMPARTILHAR, ação primária indigo com texto branco.
+- **Tema**: cores e tipografia centralizadas em `ui/Theme.kt` (identidade do ícone: branco
+  `#FFFFFF`, índigo `#1D3498` como única cor de marca — 10,6:1 com branco em ambos os sentidos;
+  violeta `#513792` secundária, lavanda só decorativa; monospace em três escalas 11/13/40sp).
+  `forceDarkAllowed=false` no tema da janela: o night mode do MIUI/Android 10 invertia as cores
+  do app real (título fantasma no splash). Capturas: `.100x/shots/redesign-*.png` +
+  `device-identity-final.png`/`device-real-card-frame.png` no aparelho físico.
 
 ## Comandos
 

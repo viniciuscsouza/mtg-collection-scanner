@@ -122,7 +122,7 @@ fun ScanScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Canvas(Modifier.size(8.dp)) {
                         drawCircle(
-                            if (state.ready) Ink.Signal else Ink.Accent,
+                            if (state.ready) Ink.Brand else Ink.Lavender,
                         )
                     }
                     Spacer(Modifier.width(10.dp))
@@ -198,13 +198,17 @@ fun ScanScreen(
                 .padding(bottom = 12.dp),
         ) {
             if (state.accepted == 0) {
-                // caption until the very first acceptance, then it never returns
+                // caption until the very first acceptance, then it never returns. It rides
+                // its own pill: on the live camera no scrim gradient is a promised contrast.
                 Text(
                     text = "RODAPÉ DA CARTA NA MOLDURA",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
-                    modifier = Modifier.padding(bottom = 12.dp),
+                    modifier = Modifier
+                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f), panelShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .padding(bottom = 12.dp),
                 )
             }
             Row(
@@ -362,7 +366,7 @@ private fun ChasingFrame(state: ScanUiState) {
             val inset = size.minDimension * 0.16f
             val corner = size.minDimension * 0.09f
             val bottomLimit = size.height * 0.72f
-            val c = Color.White.copy(alpha = 0.22f)
+            val c = Ink.Lavender.copy(alpha = 0.75f)
             val pts = listOf(
                 Triple(Offset(inset, inset * 2), Offset(inset + corner, inset * 2), Offset(inset, inset * 2 + corner)),
                 Triple(Offset(size.width - inset, inset * 2), Offset(size.width - inset - corner, inset * 2), Offset(size.width - inset, inset * 2 + corner)),
@@ -380,10 +384,11 @@ private fun ChasingFrame(state: ScanUiState) {
         val b = v.bottom * size.height
         val corner = minOf(r - l, b - t) * 0.16f
         // judge F4: green means "THIS frame counted", for a short window - not "some card
-        // was counted sometime this session"
+        // was counted sometime this session". In the orange identity the flash is a
+        // thicker, deeper orange, not a second hue.
         val flashing = System.currentTimeMillis() < state.flashUntilMs
-        val color = if (flashing) Ink.Signal else Color.White.copy(alpha = 0.8f)
-        val wdt = if (flashing) 7f else 4f
+        val color = Ink.Bracket          // the icon's own white brackets, on the live view
+        val wdt = if (flashing) 8f else 4.5f
         drawLine(color, Offset(l, t), Offset(l + corner, t), wdt)
         drawLine(color, Offset(l, t), Offset(l, t + corner), wdt)
         drawLine(color, Offset(r, t), Offset(r - corner, t), wdt)

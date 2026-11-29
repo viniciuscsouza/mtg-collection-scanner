@@ -3,7 +3,7 @@ package com.mtgscanner.ui
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -14,37 +14,46 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /**
- * Instrument panel, strictly. This file is the ONLY place raw hex lives.
+ * Indigo-tile identity, matched to the launcher icon (owner decision; supersedes the
+ * orange attempt - white-on-#E56F01 measured 2.9:1, the contrast defect reported).
+ * White surfaces; deep indigo #1D3498 is the single brand color (10.6:1 on white and
+ * for white text on it); violet #513792 secondary (7.8:1); lavender only as decoration
+ * on large elements. This file is the ONLY place raw hex lives.
  * Three type steps: readout 11sp / display 18sp / contador 40sp, monospace with
- * instrument tracking, per the visual thesis v2.
+ * instrument tracking (the instrument bones survive; the paint changed).
  */
 object Ink {
-    val Bg = Color(0xFF0A101C)
-    val Surface = Color(0xFF111C2E)
-    val SurfaceHigh = Color(0xFF16243A)
-    val Outline = Color(0xFF233550)
-    val Text = Color(0xFFE8EEF8)
-    val TextMuted = Color(0xFF8FA3BF)
-    val Accent = Color(0xFFD4A72C)
-    val Signal = Color(0xFF4ADE80)
-    val Danger = Color(0xFFE05252)
+    val Brand = Color(0xFF1D3498)        // primary: CTAs, names, links, LED ok, check
+    val BrandDeep = Color(0xFF16277A)    // pressed
+    val Violet = Color(0xFF513792)       // secondary
+    val Lavender = Color(0xFFA99AF0)     // decoration/large only - loading LED, idle guides
+    val Bracket = Color(0xFFFFFFFF)      // the viewfinder brackets ARE the brand - on camera
+    val Bg = Color(0xFFFFFFFF)
+    val Surface = Color(0xFFF6F4FC)      // cool off-white chips/sheets
+    val SurfaceHigh = Color(0xFFEAE6F8)  // selected rows, pills
+    val Outline = Color(0xFFD8D2EC)      // hairlines in pale violet-gray
+    val Text = Color(0xFF171233)         // near-black indigo, 15:1 on white
+    val TextMuted = Color(0xFF5F5773)    // 6.4:1 on white
+    val Accent = Brand
+    val Signal = Brand
+    val Danger = Color(0xFFC62828)
 }
 
-private val scheme = darkColorScheme(
-    primary = Ink.Accent,
-    onPrimary = Ink.Bg,
-    secondary = Ink.Signal,
-    onSecondary = Ink.Bg,
+private val scheme = lightColorScheme(
+    primary = Ink.Brand,
+    onPrimary = Color.White,
+    secondary = Ink.Violet,
+    onSecondary = Color.White,
     background = Ink.Bg,
     onBackground = Ink.Text,
-    surface = Ink.Surface,
+    surface = Ink.Bg,
     onSurface = Ink.Text,
     surfaceVariant = Ink.SurfaceHigh,
     onSurfaceVariant = Ink.TextMuted,
     outline = Ink.Outline,
     error = Ink.Danger,
-    onError = Ink.Bg,
-    scrim = Color(0xE6000000),
+    onError = Color.White,
+    scrim = Color(0x99FFFFFF),
 )
 
 private val type = Typography(
@@ -89,11 +98,9 @@ private val type = Typography(
         letterSpacing = 0.02.em,
     ),
 )
-
 @Composable
 fun MtgTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = scheme, typography = type, content = content)
 }
-
-/** Kept as the corner-radius law of the world: 6dp, once, nowhere else. */
+/** The corner-radius law of the world: 6dp, once, nowhere else. */
 val panelShape = RoundedCornerShape(6.dp)

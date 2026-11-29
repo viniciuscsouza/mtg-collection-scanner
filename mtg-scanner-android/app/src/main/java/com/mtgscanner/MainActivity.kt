@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,7 @@ import com.mtgscanner.ui.ExportSheet
 import com.mtgscanner.ui.MtgTheme
 import com.mtgscanner.ui.ScanScreen
 import com.mtgscanner.ui.ScanUiState
+import com.mtgscanner.ui.SplashScreen
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -157,8 +159,19 @@ class MainActivity : ComponentActivity() {
             val foilState by foil.collectAsState()
             val pausedState by paused.collectAsState()
             val showExport = remember { mutableStateOf(false) }
+            val splashDone = remember { androidx.compose.runtime.mutableStateOf(false) }
+            LaunchedEffect(uiState.ready) {
+                if (uiState.ready) {
+                    kotlinx.coroutines.delay(600)
+                    splashDone.value = true
+                }
+            }
 
             MtgTheme {
+                if (!splashDone.value) {
+                    SplashScreen(uiState.status)
+                    return@MtgTheme
+                }
                 NavHost(navController = nav, startDestination = "scan") {
                     composable("scan") {
                         ScanScreen(
