@@ -19,6 +19,22 @@ sem toque e **sem internet**. A coleção vira CSV pronto para ManaBox e Moxfiel
 O switch `FOIL` na tela de scan decide o acabamento das próximas cartas (OCR não
 distingue foil com confiabilidade; a escolha é sua, e foil/nonfoil viram linhas separadas).
 
+## Interface (redesign v2)
+
+- **Scan**: visor 100% livre — sem painéis sobre a área da carta. A moldura fina persegue a
+  área de texto lida; ao contar, um chip fino desliza abaixo do topo (✓ verde + nome âmbar +
+  set/nº/latência) e se apaga sozinho em ~5s. Contador SESSÃO embaixo-esquerdo; pills por ícone
+  embaixo-direito: foil, desfazer (cinza até a primeira carta), simular (só debug), pausar.
+  Uma legenda fina orienta o enquadramento só até a primeira carta da sessão.
+- **Coleção**: barra `‹ COLEÇÃO · totais à direita`, pílulas de quantidade (âmbar quando
+  foil), hairlines, editor `− 1 / + 1 / REMOVER` ao tocar a linha, estado vazio desenhado,
+  e LIMPAR agora pede confirmação com os números reais.
+- **Export**: bottom sheet do Material: escolha MANABOX/MOXFIELD (radios com as colunas de
+  cada um), segmento SALVAR/COMPARTILHAR, ação primária âmbar.
+- **Tema**: cores e tipografia centralizadas em `ui/Theme.kt` (Instrument panel: fundo
+  `#0A101C`, âmbar `#D4A72C` só no que importa, verde `#4ADE80` só em estado bom; monospace
+  em três escalas 11/13/40sp). Capturas: `.100x/shots/redesign-*.png`.
+
 ## Comandos
 
 ```sh
