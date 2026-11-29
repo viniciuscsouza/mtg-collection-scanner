@@ -1,26 +1,33 @@
 package com.mtgscanner.ui
 
+import android.app.Activity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 
 /**
- * Indigo-tile identity, matched to the launcher icon (owner decision; supersedes the
- * orange attempt - white-on-#E56F01 measured 2.9:1, the contrast defect reported).
- * White surfaces; deep indigo #1D3498 is the single brand color (10.6:1 on white and
- * for white text on it); violet #513792 secondary (7.8:1); lavender only as decoration
- * on large elements. This file is the ONLY place raw hex lives.
- * Three type steps: readout 11sp / display 18sp / contador 40sp, monospace with
- * instrument tracking (the instrument bones survive; the paint changed).
+ * Indigo-tile identity with HUD bars (owner decision; supersedes the all-white chrome
+ * of the redesign, which itself superseded the orange attempt). White content
+ * surfaces; deep indigo #1D3498 stays the single brand accent (10.5:1 on white);
+ * the top/bottom bands move to ink #171233 so the viewfinder HUD reads as an
+ * instrument over the camera. Bar contrasts measured: BarText 15.9:1, BarMuted
+ * 8.9:1, DangerOnDark 7.9:1. This file is the ONLY place raw hex lives.
+ * Three type steps: readout 11/13sp / display 18sp / contador 24sp (shrunk from
+ * 40sp, owner pass), monospace with instrument tracking.
  */
 object Ink {
     val Brand = Color(0xFF1D3498)        // primary: CTAs, names, links, LED ok, check
@@ -34,6 +41,10 @@ object Ink {
     val Outline = Color(0xFFD8D2EC)      // hairlines in pale violet-gray
     val Text = Color(0xFF171233)         // near-black indigo, 15:1 on white
     val TextMuted = Color(0xFF5F5773)    // 6.4:1 on white
+    val Bar = Color(0xFF171233)          // HUD band ink: scrims, page header, page footer
+    val BarText = Color(0xFFF3F0FB)      // primary text on Bar - 15.9:1 measured
+    val BarMuted = Color(0xFFB9AEF5)     // secondary text on Bar - 8.9:1 measured
+    val DangerOnDark = Color(0xFFFF8A80) // danger label on Bar - 7.9:1 measured
     val Accent = Brand
     val Signal = Brand
     val Danger = Color(0xFFC62828)
@@ -91,10 +102,12 @@ private val type = Typography(
         fontSize = 16.sp,
         letterSpacing = 0.06.em,
     ),
+    // contador: session readout. 40sp competed with the cards; 24sp keeps it the
+    // loudest datum on the HUD without covering the viewfinder (owner pass)
     displaySmall = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
-        fontSize = 40.sp,
+        fontSize = 24.sp,
         letterSpacing = 0.02.em,
     ),
 )
@@ -104,3 +117,26 @@ fun MtgTheme(content: @Composable () -> Unit) {
 }
 /** The corner-radius law of the world: 6dp, once, nowhere else. */
 val panelShape = RoundedCornerShape(6.dp)
+
+/**
+ * Owns the system-bar look for one screen: dark = light icons, the bars sit over the
+ * ink HUD; light = dark icons, the white splash. API 35+ ignores the colors (edge-to-
+ * edge is forced and the scrims draw behind the bars); on API 26..34 the window bars
+ * take the same ink/white so the bands stay continuous with the HUD.
+ */
+@Composable
+fun SystemBarStyle(dark: Boolean) {
+    val view = LocalView.current
+    SideEffect {
+        val window = (view.context as? Activity)?.window ?: return@SideEffect
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !dark
+        controller.isAppearanceLightNavigationBars = !dark
+        @Suppress("DEPRECATION")
+        run {
+            window.statusBarColor = (if (dark) Ink.Bar else Ink.Bg).toArgb()
+            window.navigationBarColor = (if (dark) Ink.Bar else Ink.Bg).toArgb()
+        }
+    }
+}
