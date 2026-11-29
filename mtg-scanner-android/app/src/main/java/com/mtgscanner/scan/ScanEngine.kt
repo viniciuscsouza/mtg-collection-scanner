@@ -18,9 +18,16 @@ class ScanEngine(
     private val recognizer: Recognizer,
     private val engine: MatchingEngine,
     private val session: ScanSession,
+    private val frameIntervalMillis: Long = 400,
+    private val clock: () -> Long = { System.currentTimeMillis() },
+    private val budget: FrameBudget = FrameBudget(frameIntervalMillis, clock),
 ) {
     val acceptedCount: Int get() = session.acceptedCount
     val lastIdentity: CardIdentity? get() = session.lastIdentity
+
+    /** True if a frame may be processed now; enforces the brief's ~300-500ms cadence so the
+     *  camera never floods the OCR/UI with back-to-back frames on a cold device. */
+    fun dueForFrame(): Boolean = budget.due()
 
     /** Feed one decoded, rotation-corrected frame. Returns the identity if it was counted. */
     suspend fun onFrame(bitmap: Bitmap): CardIdentity? {

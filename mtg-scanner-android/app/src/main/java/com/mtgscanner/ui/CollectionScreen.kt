@@ -1,0 +1,102 @@
+package com.mtgscanner.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.mtgscanner.data.collection.CollectionItem
+
+/**
+ * The collection list: name + set + quantity + finish, with the totals the brief asks
+ * for at the top. Real numbers straight from the stored rows, never placeholders.
+ */
+@Composable
+fun CollectionScreen(
+    itemsFlow: kotlinx.coroutines.flow.Flow<List<CollectionItem>>,
+    onBack: () -> Unit,
+    onExport: () -> Unit,
+    onClear: () -> Unit,
+) {
+    val items by itemsFlow.collectAsState(initial = emptyList())
+    val uniques = items.map { it.scryfallId }.distinct().size
+    val copies = items.sumOf { it.quantity }
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Panel.Bg)
+            .padding(horizontal = 14.dp),
+    ) {
+        Spacer(Modifier.height(14.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "< COLECAO",
+                style = PanelType.display,
+                color = Panel.Accent,
+                modifier = Modifier
+                    .clickableAction { onBack() }
+                    .padding(vertical = 6.dp),
+            )
+            Spacer(Modifier.width(18.dp))
+            Text("UNICOS $uniques • TOTAL $copies", style = PanelType.readout, color = Panel.Mute)
+        }
+        Spacer(Modifier.height(10.dp))
+
+        if (items.isEmpty()) {
+            Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+                Text("VAZIA — ESCANEE ALGUMAS CARTAS", style = PanelType.readout, color = Panel.Mute)
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+                items(items, key = { it.id }) { item ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "%d×".format(item.quantity),
+                            style = PanelType.display,
+                            color = if (item.finish == "nonfoil") Panel.Ink else Panel.Accent,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(item.name, style = PanelType.display, color = Panel.Ink)
+                            Text(
+                                text = "${item.setCode.uppercase()} • Nº ${item.collectorNumber}" +
+                                    if (item.finish != "nonfoil") " • ${item.finish.uppercase()}" else "" +
+                                    if (item.language != "en") " • ${item.language.uppercase()}" else "",
+                                style = PanelType.readout,
+                                color = Panel.Mute,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        Row(
+            Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
+        ) {
+            PanelButtonWide("EXPORTAR CSV", modifier = Modifier.weight(1f)) { onExport() }
+            PanelButtonWide("LIMPAR TUDO", danger = true, modifier = Modifier.weight(1f)) { onClear() }
+        }
+    }
+}
