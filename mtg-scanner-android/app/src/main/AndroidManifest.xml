@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The app is 100% offline by construction: no INTERNET permission is declared.
+         CAMERA permission arrives with the CameraX scan screen in the build stage. -->
+    <application
+        android:allowBackup="true"
+        android:label="MTG Scanner"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+</manifest>
