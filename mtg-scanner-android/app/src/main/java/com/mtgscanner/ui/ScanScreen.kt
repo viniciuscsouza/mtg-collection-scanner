@@ -62,7 +62,7 @@ data class ScanUiState(
  * The scan screen, redesigned: the viewfinder is fully free. Status lives in a thin top
  * scrim, an accepted card slides into a transient chip and fades by itself, the session
  * counter breathes bottom-left and controls sit bottom-right as icons. The old opaque
- * "APRONTE A CARTA"-style panel that used to cover the card footer is gone - the chasing
+ * the opaque footer-covering panel is gone - the chasing
  * frame is the instruction now, with one fine caption until the first acceptance.
  */
 @Composable
