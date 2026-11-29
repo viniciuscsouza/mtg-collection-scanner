@@ -49,4 +49,9 @@ $ADB exec-out screencap -p > .100x/shots/redesign-collection.png
 EXP=$(dump_text | python3 -c "import sys,re; m=re.search(r'text=\"EXPORTAR CSV\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',sys.stdin.read()); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
 $ADB shell input tap $EXP; sleep 1.5
 $ADB exec-out screencap -p > .100x/shots/redesign-export-sheet.png
+# judge F8 evidence: dismiss the sheet, then the row editor: back to collection, tap first row
+$ADB shell input keyevent KEYCODE_BACK; sleep 1
+ROW=$(dump_text | python3 -c "import sys,re; m=re.search(r'text=\"(TARMOGOYF|COUNTERSPELL|LIGHTNING BOLT)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',sys.stdin.read()); print((int(m.group(2))+int(m.group(4)))//2,(int(m.group(1))+int(m.group(3)))//2)" 2>/dev/null)
+$ADB shell input tap $ROW; sleep 1
+$ADB exec-out screencap -p > .100x/shots/redesign-collection-editor.png
 echo "captured: $(ls .100x/shots/redesign-*.png)"

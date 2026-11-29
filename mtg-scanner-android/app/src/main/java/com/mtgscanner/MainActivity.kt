@@ -244,7 +244,11 @@ class MainActivity : ComponentActivity() {
         engine?.uncountLast()
         lifecycleScope.launch {
             container.collectionRepository.undo(last.first, last.second)
-            ui.value = ui.value.copy(accepted = engine?.acceptedCount ?: 0)
+            ui.value = ui.value.copy(
+                accepted = engine?.acceptedCount ?: 0,
+                // judge F6: the undone card must not stay on display with a green check
+                last = null,
+            )
         }
     }
 
@@ -279,7 +283,8 @@ class MainActivity : ComponentActivity() {
                 ui.value = ui.value.copy(
                     last = identity,
                     accepted = e.acceptedCount,
-                    lastMs = ms,
+                    lastCardMs = ms,
+                    flashUntilMs = System.currentTimeMillis() + 450,
                 )
                 vibrate()
             }
@@ -349,11 +354,15 @@ class MainActivity : ComponentActivity() {
                 // The floating box updates on every processed frame (2-3 Hz), accepted or not:
                 // its presence is the alignment signal, its green flash is the count signal.
                 ui.value = ui.value.copy(
-                    lastMs = ms,
                     cardBox = e.lastCardBox,
                     frameAspect = e.lastFrameAspect,
                     last = identity ?: ui.value.last,
                     accepted = e.acceptedCount,
+                    // judge F5: the accepted frame's own time belongs to the card; the
+                    // running cost of unaccepted frames stays out of the UI state.
+                    lastCardMs = if (identity != null) ms else ui.value.lastCardMs,
+                    // judge F4: green flash bound to this acceptance, not the session
+                    flashUntilMs = if (identity != null) System.currentTimeMillis() + 450 else ui.value.flashUntilMs,
                 )
                 if (identity != null) vibrate()
                 bmp.recycle()

@@ -1,6 +1,7 @@
 package com.mtgscanner.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,8 +63,12 @@ fun ExportSheet(onDismiss: () -> Unit, onPick: (format: String, save: Boolean) -
             ) { format = "moxfield" }
 
             Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                Modifier
+                    .border(1.dp, MaterialTheme.colorScheme.outline, panelShape),
+            ) {
                 SegButton("SALVAR", selected = save) { save = true }
+                Box(Modifier.width(1.dp).height(40.dp).background(MaterialTheme.colorScheme.outline))
                 SegButton("COMPARTILHAR", selected = !save) { save = false }
             }
 
@@ -127,11 +132,9 @@ private fun SegButton(label: String, selected: Boolean, onClick: () -> Unit) {
         Modifier
             .background(
                 if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-                panelShape,
             )
-            .then(Modifier.padding(2.dp))
             .clickable { onClick() }
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 18.dp, vertical = 11.dp),
     ) {
         Text(
             label,

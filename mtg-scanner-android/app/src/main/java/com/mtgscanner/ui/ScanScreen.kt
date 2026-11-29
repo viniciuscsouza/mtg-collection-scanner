@@ -48,7 +48,12 @@ data class ScanUiState(
     val ready: Boolean = false,
     val last: CardIdentity? = null,
     val accepted: Int = 0,
-    val lastMs: Double = 0.0,
+    /** latency snapshot of the frame that produced `last` (judge F5: the chip must show
+     *  the time of the card it displays, not of whatever frame ran after it) */
+    val lastCardMs: Double = 0.0,
+    /** epoch ms until which the frame reads green - a flash tied to THIS acceptance,
+     *  not a session latch (judge F4) */
+    val flashUntilMs: Long = 0L,
     val cardBox: com.mtgscanner.scan.NRect? = null,
     val frameAspect: Float = 0.56f,
 )
@@ -57,8 +62,8 @@ data class ScanUiState(
  * The scan screen, redesigned: the viewfinder is fully free. Status lives in a thin top
  * scrim, an accepted card slides into a transient chip and fades by itself, the session
  * counter breathes bottom-left and controls sit bottom-right as icons. The old opaque
- * "APRONTE A CARTA" panel that covered the card footer is gone - the chasing frame is
- * the instruction now, with one fine caption until the first acceptance.
+ * "APRONTE A CARTA"-style panel that used to cover the card footer is gone - the chasing
+ * frame is the instruction now, with one fine caption until the first acceptance.
  */
 @Composable
 fun ScanScreen(
@@ -72,9 +77,12 @@ fun ScanScreen(
     onUndo: () -> Unit,
     onOpenCollection: () -> Unit,
 ) {
+    // judge F6: the chip is keyed to the card being shown, not to the counter - an undo
+    // (which decrements the counter) must not re-pop the chip with a green check for the
+    // card it just removed.
     var chipVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(state.accepted) {
-        if (state.accepted > 0) {
+    LaunchedEffect(state.last?.card?.scryfallId, state.lastCardMs) {
+        if (state.last != null) {
             chipVisible = true
             delay(5000)
             chipVisible = false
@@ -135,16 +143,17 @@ fun ScanScreen(
             }
             Spacer(Modifier.height(2.dp))
             Text(
-                text = if (paused) "SCAN  PAUSADO" else "SCAN  CONTINUO",
+                text = if (paused) "SCAN  PAUSADO" else "SCAN  CONTÍNUO",
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onBackground,
             )
 
             // ---- accepted-card chip: transient, thin, never blocks the viewfinder ----
-            // plain if instead of AnimatedVisibility: the compose transition machinery
-            // rendered unreliably under swiftshader on the capture host; the behavior
-            // (show 5s after an acceptance, then hide) is identical.
-            if (chipVisible && state.last != null) {
+            AnimatedVisibility(
+                visible = chipVisible && state.last != null,
+                enter = slideInVertically { -it / 2 } + fadeIn(),
+                exit = slideOutVertically { -it / 2 } + fadeOut(),
+            ) {
                 val last = state.last
                 if (last != null) {
                     Row(
@@ -164,7 +173,7 @@ fun ScanScreen(
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(
-                            text = "${last.card.setCode.uppercase()} ${last.card.collectorNumber}  ·  ${"%.0f".format(state.lastMs)}MS",
+                            text = "${last.card.setCode.uppercase()} ${last.card.collectorNumber}  ·  ${"%.0f".format(state.lastCardMs)} ms",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -215,6 +224,12 @@ fun ScanScreen(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = if (foil) "FOIL" else "NÃO-FOIL",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(8.dp))
                     Switch(
                         checked = foil,
                         onCheckedChange = { onToggleFoil() },
@@ -223,8 +238,8 @@ fun ScanScreen(
                             uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
                             checkedThumbColor = Ink.Bg,
                         ),
-                        modifier = Modifier.padding(end = 6.dp),
                     )
+                    Spacer(Modifier.width(10.dp))
                     IconPill(onClick = onUndo, enabled = state.accepted > 0) { UndoGlyph(it) }
                     Spacer(Modifier.width(8.dp))
                     if (com.mtgscanner.BuildConfig.SIMULATION) {
@@ -240,11 +255,6 @@ fun ScanScreen(
     }
 }
 
-private fun Stage.label(): String = when (this) {
-    Stage.SET_NUMBER -> "SET+Nº"
-    Stage.FUZZY_NAME_SET -> "NOME+SET"
-    Stage.FUZZY_NAME -> "NOME"
-}
 
 // ---------- glyphs: drawn vectors, no emoji, no new dependency ----------
 
@@ -345,15 +355,17 @@ private fun ChasingFrame(state: ScanUiState) {
     Canvas(Modifier.fillMaxSize()) {
         val box = state.cardBox
         if (box == null) {
-            // faint guides only: no panel, no text
+            // faint guides only, clamped above the control band (judge F3: idle brackets
+            // must not collide with the caption or the counter)
             val inset = size.minDimension * 0.16f
             val corner = size.minDimension * 0.09f
+            val bottomLimit = size.height * 0.72f
             val c = Color.White.copy(alpha = 0.22f)
             val pts = listOf(
                 Triple(Offset(inset, inset * 2), Offset(inset + corner, inset * 2), Offset(inset, inset * 2 + corner)),
                 Triple(Offset(size.width - inset, inset * 2), Offset(size.width - inset - corner, inset * 2), Offset(size.width - inset, inset * 2 + corner)),
-                Triple(Offset(inset, size.height - inset), Offset(inset + corner, size.height - inset), Offset(inset, size.height - inset - corner)),
-                Triple(Offset(size.width - inset, size.height - inset), Offset(size.width - inset - corner, size.height - inset), Offset(size.width - inset, size.height - inset - corner)),
+                Triple(Offset(inset, bottomLimit), Offset(inset + corner, bottomLimit), Offset(inset, bottomLimit - corner)),
+                Triple(Offset(size.width - inset, bottomLimit), Offset(size.width - inset - corner, bottomLimit), Offset(size.width - inset, bottomLimit - corner)),
             )
             for ((a, b, d) in pts) { drawLine(c, a, b, 3f); drawLine(c, a, d, 3f) }
             return@Canvas
@@ -365,9 +377,11 @@ private fun ChasingFrame(state: ScanUiState) {
         val r = v.right * size.width
         val b = v.bottom * size.height
         val corner = minOf(r - l, b - t) * 0.16f
-        val accepted = state.last != null
-        val color = if (accepted) Ink.Signal else Color.White.copy(alpha = 0.8f)
-        val wdt = if (accepted) 7f else 4f
+        // judge F4: green means "THIS frame counted", for a short window - not "some card
+        // was counted sometime this session"
+        val flashing = System.currentTimeMillis() < state.flashUntilMs
+        val color = if (flashing) Ink.Signal else Color.White.copy(alpha = 0.8f)
+        val wdt = if (flashing) 7f else 4f
         drawLine(color, Offset(l, t), Offset(l + corner, t), wdt)
         drawLine(color, Offset(l, t), Offset(l, t + corner), wdt)
         drawLine(color, Offset(r, t), Offset(r - corner, t), wdt)

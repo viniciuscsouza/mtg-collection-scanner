@@ -101,7 +101,7 @@ fun CollectionScreen(
                             QtyChip(item.quantity, item.finish != "nonfoil")
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(item.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onBackground)
+                                Text(item.name, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                                 Text(
                                     text = buildString {
                                         append(item.setCode.uppercase()).append(" Nº ").append(item.collectorNumber)

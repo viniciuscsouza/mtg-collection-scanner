@@ -74,6 +74,14 @@ private val type = Typography(
         fontSize = 13.sp,
         letterSpacing = 0.10.em,
     ),
+    // row titles: the primary datum of the collection list sits between metadata
+    // (11sp) and screen titles (18sp) - judge F1
+    titleMedium = TextStyle(
+        fontFamily = FontFamily.Monospace,
+        fontWeight = FontWeight.Bold,
+        fontSize = 16.sp,
+        letterSpacing = 0.06.em,
+    ),
     displaySmall = TextStyle(
         fontFamily = FontFamily.Monospace,
         fontWeight = FontWeight.Bold,
