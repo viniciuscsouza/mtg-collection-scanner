@@ -6,48 +6,46 @@ sem toque e **sem internet**. A coleção vira CSV pronto para ManaBox e Moxfiel
 
 ## Como usar
 
-1. Abra o app (tela de Scan já inicia com a câmera).
-2. Aponte a carta para dentro da caixa perseguidora, com o rodapé (seta • número • copyright)
+1. Abra o app (a tela de Scan já inicia com a câmera).
+2. Aponte a carta para dentro da moldura perseguidora, com o rodapé (set • número • copyright)
    visível e sem reflexo; segure ~1s.
-3. Contou quando: a moldura engrossa + vibração dupla + o chip de aceite aparece + o contador
-   subir. Viu o chip, a carta está na coleção — não precisa passar de novo.
-4. Contou uma a mais? `UNDO -1`. Esqueceu de uma? `+/-` na tela Coleção. Apagar tudo pede
-   confirmação.
-5. Coleção → Exportar → escolha o formato e **SALVAR** (grava o .csv onde você escolher no
-   aparelho) ou COMPARTILHAR.
+3. Contou quando: a moldura pisca em verde + vibração dupla + o toast flutuante de aceite aparece
+   (`+1`) + o contador `Sessão` sobe.
+4. Contou uma a mais? Toque no botão **Desfazer** no rodapé (exibe `"Removido: <carta>"`). Na tela
+   **Coleção**, use o controle inline `[-/lixeira] qty× [+]` ou toque na linha para remover. Apagar
+   toda a coleção pelo botão **Limpar** do cabeçalho pede confirmação.
+5. Coleção → **Exportar coleção** → escolha o formato (`ManaBox` ou `Moxfield`) e **Salvar arquivo**
+   (grava o `.csv` onde você escolher no aparelho) ou **Compartilhar**.
 
-O switch `FOIL` na tela de scan decide o acabamento das próximas cartas (OCR não
-distingue foil com confiabilidade; a escolha é sua, e foil/nonfoil viram linhas separadas).
+O botão **Foil** na tela de Scan alterna o acabamento das próximas cartas (OCR não distingue foil
+com confiabilidade; foil e normal viram linhas separadas).
 
-## Interface
+## Interface (`v0.2.0`)
 
-- **Abertura**: tile do app centrado sobre branco + nome `MTG Collection Scanner` + linha de
-  status só enquanto algo está pendente (ex.: `INSTALANDO CATALOGO xx MB`; ~0,6s de splash no
-  mínimo). Ícone do launcher = mesmo tile, adaptive (foreground/background em
-  `res/drawable-nodpi`, mipmaps legacy 48/72/96/144/192 px), tudo regenerado do original
-  `docs/assets/icon-lab-phone/phone-icon-25-phone-fan-viewfinder.png` por
-  `scripts/gen_launcher_icons.py`.
-- **Scan**: visor 100% livre — a moldura fina (branca, como o ícone) persegue a área de texto
-  lida. HUD em tinta índigo `#171233` nas faixas superior e inferior: no topo, só `COLEÇÃO`
-  (direita) e status quando acionável — os antigos `OFFLINE`, `CATALOGO PRONTO`,
-  `SCAN CONTÍNUO` e a legenda de enquadramento saíram; ao contar, um chip em pill tinta desliza
-  abaixo do topo (✓ lavanda + nome branco + set/nº/latência muted) e se apaga sozinho em ~5s.
-  Contador SESSÃO a 24sp embaixo-esquerdo; pills translúcidos embaixo-direito: switch foil,
-  desfazer (apagado até a primeira carta), simular (só debug), pausar/retomar (o próprio glifo
-  diz o estado). Barras do sistema por tela via `SystemBarStyle()` (splash claro, HUD escuro).
-- **Coleção**: header e footer em tinta índigo (`‹ COLEÇÃO` + totais à direita;
-  `EXPORTAR CSV` / `LIMPAR`), meio branco = dados: pílulas de quantidade (cor da marca quando
-  foil), hairlines, editor `− 1 / + 1 / REMOVER` ao tocar a linha, estado vazio desenhado, e
-  LIMPAR pede confirmação com os números reais.
-- **Export**: bottom sheet do Material (claro): escolha MANABOX/MOXFIELD (radios com as colunas
-  de cada um), segmento SALVAR/COMPARTILHAR, ação primária indigo com texto branco.
-- **Tema**: "Indigo HUD" — cores e tipografia só em `ui/Theme.kt` (branco `#FFFFFF`, índigo
-  `#1D3498` como único acento, 10,5:1 sobre branco; tinta `#171233` das barras com texto
-  15,9:1, secundário 8,9:1, perigo 7,9:1; violeta secundária, lavanda só decorativa; monospace
-  em readout 11/13sp, display 18sp, contador 24sp). Medição e rationale em
-  `docs/ui-theme-indigo-hud.md`. `forceDarkAllowed=false` no tema da janela: o night mode do
-  MIUI/Android 10 invertia as cores do app real (título fantasma no splash). Capturas:
-  `.100x/shots/redesign-*.png` (+ `redesign-launcher-icon.png`, a gaveta do emulador).
+- **Abertura**: logo do app (`app_logo.png`) centrado sobre fundo branco, nome `MTG Collection
+  Scanner`, subtítulo `"Scanner offline de coleção"` e pílula de progresso apenas enquanto o
+  catálogo extrai (~0,6s no mínimo). Ícone do launcher regenerado por `scripts/gen_launcher_icons.py`
+  enquadrado na zona segura circular de `66dp` (`224×224 px` em `ic_launcher_foreground.png` e
+  `68%` em `ic_launcher_round.png`).
+- **Scan**: visor livre com moldura branca (pisca em verde no aceite); barra superior compacta
+  (`statusBarsPadding`) com pílula de status acionável à esquerda e pílula **Coleção** com
+  contador total à direita; toasts flutuantes de aceite (`+1`) e desfazer sem deformar o fundo da
+  barra; barra inferior alinhada em altura única (`46.dp`, `navigationBarsPadding`) com contador
+  `Sessão` à esquerda e controles `Foil`, `Desfazer` e `Pausar/Retomar` à direita.
+- **Coleção**: cabeçalho em tinta índigo com botão voltar vetorial, totais e botão contextual
+  **Limpar** (visível apenas com itens); lista branca com controles inline de quantidade
+  (`[-/lixeira] qty× [+]`), badge `Foil` e expansão por toque para remoção direta; estado vazio
+  centralizado com botão `"Voltar ao scanner"` e rodapé com ação única **Exportar coleção (N)**
+  (oculto quando vazio).
+- **Export**: bottom sheet Material claro com cartões de seleção `ManaBox` e `Moxfield` (anéis de
+  rádio), controle segmentado em largura total **Salvar arquivo | Compartilhar** com ícones e ação
+  primária contextual.
+- **Tipografia, ícones e tema**: tema "Indigo HUD" em `ui/Theme.kt` combinado com fontes Google/Android
+  embutidas offline em `res/font/` (**Noto Sans Display** para títulos/cartas/contador e **Roboto**
+  com `tnum` para corpo, botões e metadados em 3 degraus `18sp`/`15sp`/`13sp`) e ícones vetoriais
+  unificados em `ui/Icons.kt` (`AppIcons`). Análise crítica e decisões em
+  [`../docs/ui-typography-icons-overhaul.md`](../docs/ui-typography-icons-overhaul.md) e
+  [`../docs/ui-theme-indigo-hud.md`](../docs/ui-theme-indigo-hud.md). Capturas em `.100x/shots/overhaul-*.png`.
 
 ## Comandos
 

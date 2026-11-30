@@ -1,11 +1,13 @@
 # mtg-collection-scanner
 
-Scanner e gerenciador de coleção de Magic: The Gathering. **Fase atual: preparação do terreno.** O repositório ainda não tem código de produto; ele traz o método de trabalho (a skill `100x`, adaptada para Hermes e OpenCode) e as instruções para agentes em [`AGENTS.md`](AGENTS.md).
+Scanner e gerenciador offline de coleção de Magic: The Gathering para Android (`v0.2.0`).
 
+- **Aplicativo Android**: [`mtg-scanner-android/`](mtg-scanner-android/) — app nativo em Kotlin + Jetpack Compose + CameraX + ML Kit + Room, 100% offline, com exportação CSV para ManaBox e Moxfield.
+- **Histórico de versões**: [`CHANGELOG.md`](CHANGELOG.md).
 - **Instruções para agentes de IA**: [`AGENTS.md`](AGENTS.md). É a fonte de verdade de como se trabalha aqui.
 - **Skills**: [`.agents/skills/`](.agents/skills/) contém as 13 skills da suíte `100x`. Comece por [`100x`](.agents/skills/100x/SKILL.md).
 - **CLI**: [`tools/100x/`](tools/100x/), vendorizado e com patches documentados em [`tools/100x/PATCHES.md`](tools/100x/PATCHES.md).
-- **Compatibilidade com Hermes e OpenCode**: [`docs/compatibilidade.md`](docs/compatibilidade.md).
+- **Decisões de UI e compatibilidade**: [`docs/`](docs/) ([tema Indigo HUD](docs/ui-theme-indigo-hud.md), [reforma de tipografia e ícones](docs/ui-typography-icons-overhaul.md), [compatibilidade](docs/compatibilidade.md)).
 - **Licença**: MIT. Terceiros e créditos em [`THIRD-PARTY.md`](THIRD-PARTY.md).
 
 ## O que é a skill `100x`
@@ -41,13 +43,15 @@ O pipeline planeja, constrói, verifica, revisa em rodadas e termina com relató
 
 ```
 AGENTS.md                 instruções para agentes
+CHANGELOG.md              histórico de versões (SemVer + Keep a Changelog)
+mtg-scanner-android/      aplicativo Android nativo (Kotlin, Compose, CameraX, Room)
 .agents/skills/           as 13 skills (Hermes e OpenCode leem este caminho nativamente)
   100x/                   router, references/, assets/
   100x-*/                 os modos: mockup, overnight, judge, grind, solo, status, ...
 skills -> .agents/skills  atalho
 tools/100x/               CLI vendorizado (bin/, lib/, vendor/, skills -> ../../.agents/skills)
 scripts/100x              wrapper do CLI
-docs/                     notas de projeto e de compatibilidade
+docs/                     notas de projeto, UI e compatibilidade
 ```
 
 ## A regra do modelo
