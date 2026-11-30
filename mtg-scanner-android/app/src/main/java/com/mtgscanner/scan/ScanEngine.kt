@@ -2,17 +2,16 @@ package com.mtgscanner.scan
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
-import com.mtgscanner.catalog.CatalogStore
 import com.mtgscanner.match.CardIdentity
 import com.mtgscanner.match.MatchingEngine
+import com.mtgscanner.match.OcrLine
 import com.mtgscanner.recognition.Recognizer
 
 /**
  * One continuous scan pipeline: a camera frame in, an accepted CardIdentity out.
- * Runs off the main thread. Frames are downscaled before OCR because ML Kit does not
- * need full resolution and every extra pixel costs latency on the hot path (the brief's
- * "resolucao moderada da camera" rule). Cooldown and add decisions live in ScanSession,
- * not here, so both are unit-testable with a fixed frame.
+ * Runs off the main thread. Frames are downscaled moderately before full-frame OCR,
+ * while the dedicated footer crop operates on the original high-resolution frame so
+ * tiny 4pt collector numbers remain legible.
  */
 class ScanEngine(
     private val recognizer: Recognizer,
@@ -30,52 +29,61 @@ class ScanEngine(
     val acceptedCount: Int get() = session.acceptedCount
     val lastIdentity: CardIdentity? get() = session.lastIdentity
 
-    /** True if a frame may be processed now; enforces the brief's ~300-500ms cadence so the
-     *  camera never floods the OCR/UI with back-to-back frames on a cold device. */
+    /** True if a frame may be processed now; enforces the brief's ~300-500ms cadence. */
     fun dueForFrame(): Boolean = budget.due()
 
     /** Feed one decoded, rotation-corrected frame. Returns the identity if it was counted. */
     suspend fun onFrame(bitmap: Bitmap): CardIdentity? {
-        val scaled = downscale(bitmap, 720)
+        val scaled = downscale(bitmap, 960)
         lastFrameAspect = scaled.width.toFloat() / scaled.height
         val frame = recognizer.recognize(scaled)
+        if (scaled !== bitmap) scaled.recycle()
+
         lastCardBox = CardBox.fromLines(frame.lines)
-        val footer = frame.lines.filter { it.bottom > 0.86f }
-        var identity = engine.matchFooter(footer)
-        var cropLines: List<com.mtgscanner.match.OcrLine>? = null
+        val headerHint = engine.nameLine(frame.lines)
+        val maxBottom = frame.lines.maxOfOrNull { it.bottom } ?: 1f
+        val footer = selectFooterLines(frame.lines, maxBottom)
+
+        var identity = engine.matchFooter(footer, headerHint)
+        var cropLines: List<OcrLine>? = null
+        var cropTopFrac = 0.74f
+        var cropHeightFrac = 0.26f
+
         if (identity == null && frame.lines.isNotEmpty()) {
-            // Brief: "pre-processamento leve (crop da regiao do collector number)". A small
-            // footer that full-frame OCR misses gets one focused pass: bottom band, upscaled.
-            // Skipped on empty frames - cropping blank space would only add latency.
-            val crop = footerCrop(scaled)
+            val band = computeFooterBand(maxBottom)
+            cropTopFrac = band.first
+            cropHeightFrac = band.second - band.first
+            val crop = footerCrop(bitmap, band.first, band.second)
             if (crop != null) {
                 val cropFrame = recognizer.recognize(crop)
                 cropLines = cropFrame.lines
-                if (crop !== scaled) crop.recycle()
-                identity = engine.matchFooter(cropLines)
+                if (crop !== bitmap) crop.recycle()
+                identity = engine.matchFooter(cropLines, headerHint)
                 if (identity != null) {
-                    // the crop pass found the footer the full pass missed; widen the box to it
                     val cropBox = CardBox.fromLines(cropLines)
                     if (cropBox != null) {
                         val mapped = NRect(
-                            cropBox.left, (0.78f + cropBox.top * 0.22f),
-                            cropBox.right, (0.78f + cropBox.bottom * 0.22f),
+                            cropBox.left,
+                            (cropTopFrac + cropBox.top * cropHeightFrac),
+                            cropBox.right,
+                            (cropTopFrac + cropBox.bottom * cropHeightFrac),
                         )
                         lastCardBox = CardBox.union(lastCardBox, mapped)
                     }
                 }
             }
         }
-        // Brief priority: exact set+number first; names only as fallback.
+
+        val combinedFooter = if (cropLines != null) footer + cropLines else footer
+        val setHint = engine.setHintFromFooter(footer)
+            ?: cropLines?.let { engine.setHintFromFooter(it) }
+
         identity = identity
-            ?: engine.matchNameWithSet(frame.lines, engine.setHintFromFooter(footer))
+            ?: engine.matchNameWithNumber(frame.lines, combinedFooter)
+            ?: setHint?.let { engine.matchNameWithSet(frame.lines, it) }
             ?: engine.matchNameOnly(frame.lines)
-        if (scaled !== bitmap) scaled.recycle()
+
         if (identity == null) {
-            // Presence rule from the bench finding: a still glossy card flickers between
-            // readable footer and none, but its BODY text stays readable. Only frames with
-            // no text at all count as "the card left". Readable-but-unmatched keeps presence,
-            // so a held card never re-arms its own count.
             val cardVisible = frame.lines.isNotEmpty() || (cropLines?.isNotEmpty() == true)
             if (!cardVisible) {
                 session.noteMiss()
@@ -88,12 +96,35 @@ class ScanEngine(
         return if (session.submit(identity)) identity else null
     }
 
-    /** Bottom 22% band of the frame, scaled up 2.5x for the tiny collector print. */
-    private fun footerCrop(src: Bitmap): Bitmap? {
-        val top = (src.height * 0.78f).toInt()
-        if (top >= src.height - 8) return null
-        val band = Bitmap.createBitmap(src, 0, top, src.width, src.height - top)
-        val up = Bitmap.createScaledBitmap(band, (band.width * 2.5f).toInt(), (band.height * 2.5f).toInt(), true)
+    /**
+     * Select footer lines dynamically so cards framed inside the UI guide (y ~ 0.19..0.72)
+     * as well as full-frame card images (y ~ 0.0..1.0) both include their bottom text lines.
+     */
+    private fun selectFooterLines(lines: List<OcrLine>, maxBottom: Float): List<OcrLine> =
+        lines.filter {
+            it.bottom > 0.82f || (maxBottom >= 0.50f && it.bottom >= maxBottom - 0.16f && it.top >= 0.45f)
+        }
+
+    /** Vertical normalized [top, bottom] band for the high-res footer crop. */
+    private fun computeFooterBand(maxBottom: Float): Pair<Float, Float> =
+        if (maxBottom in 0.48f..0.85f) {
+            val top = (maxBottom - 0.18f).coerceAtLeast(0.42f)
+            val bottom = (maxBottom + 0.06f).coerceAtMost(1.0f)
+            top to bottom
+        } else {
+            0.74f to 1.0f
+        }
+
+    /** High-res footer band upscaled 2.5x from the original camera frame for small collector print. */
+    private fun footerCrop(src: Bitmap, topFrac: Float, bottomFrac: Float): Bitmap? {
+        val top = (src.height * topFrac).toInt().coerceIn(0, src.height - 1)
+        val bottom = (src.height * bottomFrac).toInt().coerceIn(top + 1, src.height)
+        val bandH = bottom - top
+        if (bandH < 8) return null
+        val band = Bitmap.createBitmap(src, 0, top, src.width, bandH)
+        val targetW = (band.width * 2.5f).toInt().coerceAtMost(2400).coerceAtLeast(band.width)
+        val targetH = (band.height * 2.5f).toInt().coerceAtMost(1000).coerceAtLeast(band.height)
+        val up = Bitmap.createScaledBitmap(band, targetW, targetH, true)
         band.recycle()
         return up
     }

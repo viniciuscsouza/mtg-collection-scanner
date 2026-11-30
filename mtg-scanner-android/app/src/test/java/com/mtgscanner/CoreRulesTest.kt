@@ -93,6 +93,44 @@ class CoreRulesTest {
         assertTrue(gate.accept("a"))
     }
 
+    @Test
+    fun `held card oscillating between name-only and set-number neither double-counts nor locks wrong set`() {
+        var now = 0L
+        val gate = CooldownGate(750, { now })
+        val accepted = ArrayList<CardIdentity>()
+        val session = com.mtgscanner.scan.ScanSession(
+            gate = gate,
+            requiredMisses = 4,
+            clock = { now },
+            onAccepted = { accepted += it },
+        )
+        val fuzzyBolt = CardIdentity(
+            CatalogCard(1, "sf-bolt-fdc", "Lightning Bolt", "fdc", "163", "en", "common", "nonfoil", false, false),
+            Stage.FUZZY_NAME, 1.0,
+        )
+        val exactBolt = CardIdentity(
+            CatalogCard(2, "sf-bolt-m11", "Lightning Bolt", "m11", "149", "en", "common", "nonfoil", false, false),
+            Stage.SET_NUMBER, 1.0,
+        )
+        kotlinx.coroutines.runBlocking {
+            // Frame 1 reads title only (FUZZY_NAME); Frame 2 focuses footer (SET_NUMBER).
+            // Session must confirm ONCE using the higher-precision SET_NUMBER identity.
+            assertFalse(session.submit(fuzzyBolt))
+            now += 400
+            assertTrue(session.submit(exactBolt))
+            assertEquals(1, session.acceptedCount)
+            assertEquals("m11", accepted.single().card.setCode)
+
+            // Frame 3 & 4 while card is still held (!cardGone) oscillate back to fuzzyBolt:
+            // must NOT count as a second physical copy.
+            now += 800
+            assertFalse(session.submit(fuzzyBolt))
+            now += 400
+            assertFalse(session.submit(fuzzyBolt))
+            assertEquals(1, session.acceptedCount)
+        }
+    }
+
     // --- Export writers: counts and finish must survive the round trip ---
 
     @Test

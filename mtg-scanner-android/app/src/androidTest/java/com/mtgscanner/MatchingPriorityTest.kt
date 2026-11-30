@@ -103,14 +103,83 @@ class MatchingPriorityTest {
 
     @Test
     fun digitLedSetCodeInFooterIsParsed() {
-        // Set codes can START with a digit (4bb, 7ed, 2x2): a regex that only accepts
-        // letter-led tokens silently loses every one of these exact matches.
+        // Set codes can START with one or two digits (4bb, 7ed, 2x2, 10e, 40k): a regex that
+        // rejects digit-led tokens silently loses every one of these exact matches.
+        for ((footerText, expectedSet, expectedNum) in listOf(
+            Triple("4BB EN 266", "4bb", "266"),
+            Triple("10E EN 1", "10e", "1"),
+            Triple("40K EN 1", "40k", "1"),
+        )) {
+            val identity = engine.matchFooter(listOf(footer(footerText)))
+            assertNotNull("expected match for $footerText", identity)
+            assertEquals(Stage.SET_NUMBER, identity!!.stage)
+            assertEquals(expectedSet, identity.card.setCode)
+            assertEquals(expectedNum, com.mtgscanner.match.TextNorm.number(identity.card.collectorNumber))
+        }
+    }
+
+    @Test
+    fun copyrightAllRightsReservedDoesNotMatchAlliances() {
+        val identity = engine.matchFooter(listOf(footer("TM & (C) 1993-2003 WIZARDS OF THE COAST INC ALL RIGHTS RESERVED 101/350")))
+        assertEquals(null, identity)
+    }
+
+    @Test
+    fun compactSlashCollectorAndTwoDigitPowerToughnessWork() {
+        // 101/309U without space before rarity must parse; 12/12 P/T must NOT hijack collector number.
         val lines = listOf(
-            footer("4BB EN 266"),
+            footer("101/309U"),
+            footer("C17 EN"),
+            footer("12/12"),
         )
         val identity = engine.matchFooter(lines)
         assertNotNull(identity)
+        assertEquals("c17", identity!!.card.setCode)
+        assertEquals("101", com.mtgscanner.match.TextNorm.number(identity.card.collectorNumber))
+    }
+
+    @Test
+    fun modernRarityPrefixedFooterBeatsRulesBoxNumbers() {
+        val lines = listOf(
+            header("Archon of the Wild Rose"),
+            OcrLine("1/1 flying creatures", top = 0.78f, bottom = 0.82f, height = 0.04f),
+            footer("R 0001"),
+            footer("WOE · EN"),
+        )
+        val identity = engine.matchFooter(lines, engine.nameLine(lines))
+        assertNotNull(identity)
         assertEquals(Stage.SET_NUMBER, identity!!.stage)
-        assertEquals("4bb", identity.card.setCode)
+        assertEquals("woe", identity.card.setCode)
+        assertEquals("1", com.mtgscanner.match.TextNorm.number(identity.card.collectorNumber))
+    }
+
+    @Test
+    fun namePlusNumberResolvesSetWhenSetCodeIsMissing() {
+        // Pre-M15 card (or failed set OCR): header has name, footer has collector number only.
+        val lines = listOf(
+            header("Lightning Bolt"),
+            footer("149/249 C"),
+        )
+        val identity = engine.match(lines, setHint = null)
+        assertNotNull(identity)
+        assertEquals("Lightning Bolt", identity!!.card.name)
+        assertEquals("m11", identity.card.setCode)
+        assertEquals("149", com.mtgscanner.match.TextNorm.number(identity.card.collectorNumber))
+    }
+
+    @Test
+    fun portugueseAndDoubleFacedAliasesResolve() {
+        val pt = engine.match(listOf(header("Contramágica"), footer("DMR · PT 45")), setHint = "dmr")
+        assertNotNull(pt)
+        assertEquals("Counterspell", pt!!.card.name)
+        assertEquals("pt", pt.card.lang)
+
+        val ptNameOnly = engine.matchNameOnly(listOf(header("Anel Solar")))
+        assertNotNull(ptNameOnly)
+        assertEquals("Sol Ring", ptNameOnly!!.card.name)
+
+        val dfcFront = engine.matchNameOnly(listOf(header("Delver of Secrets")))
+        assertNotNull(dfcFront)
+        assertTrue(dfcFront!!.card.name.startsWith("Delver of Secrets"))
     }
 }

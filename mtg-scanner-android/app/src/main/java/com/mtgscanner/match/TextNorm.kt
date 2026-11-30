@@ -20,7 +20,9 @@ object TextNorm {
     }
 
     fun number(s: String): String =
-        s.trim().lowercase().replaceFirst(Regex("^0+(\\d)"), "$1")
+        s.trim().lowercase()
+            .replace(Regex("[★†☆*]+"), "")
+            .replaceFirst(Regex("^0+(\\d)"), "$1")
 
     /** NFD normalize and drop combining marks (accents). */
     private fun decompose(s: String): String {

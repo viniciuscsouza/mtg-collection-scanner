@@ -20,7 +20,7 @@ object CatalogBootstrap {
     private const val STAMP_NAME = "catalog.stamp"
 
     /** Marker bumped when the shipped catalog changes so devices re-install. */
-    const val STAMP_VALUE = "enpt-156512-20261129"
+    const val STAMP_VALUE = "enpt-v2-20261130"
 
     fun isInstalled(context: Context): Boolean {
         val db = context.getDatabasePath(DB_NAME)

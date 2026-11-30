@@ -21,6 +21,7 @@ NUMBER_VECTORS = [
     ("0237", "237"),
     ("1", "1"),
     ("0147A", "147a"),
+    ("0213★", "213"),
 ]
 
 # A wider generated sweep: the two rules (python here, kotlin via the contract vectors
@@ -41,9 +42,10 @@ def kotlin_mirror_name(s: str) -> str:
 # side ever stops folding zeros, the pinned vectors fail; if the KOTLIN side ever
 # stops folding, this tripwire fails the same shape. Both drift directions are caught.
 def kotlin_mirror_number(s: str) -> str:
-    return re.sub(r"^0+(\d)", r"\1", s.strip().lower())
+    s = re.sub(r"[★†☆*]+", "", s.strip().lower())
+    return re.sub(r"^0+(\d)", r"\1", s)
 
-EXTRA_NUMBERS = [("0012", "12"), ("0a", "0a"), ("178a", "178a"), ("0237", "237")]
+EXTRA_NUMBERS = [("0012", "12"), ("0a", "0a"), ("178a", "178a"), ("0237", "237"), ("0213★", "213")]
 
 EXTRA_NAMES = [
     "Fblthp, the Lost", "Mr. ○ 3rd", "Null //' Ñoño", "Agent of – [caused]",

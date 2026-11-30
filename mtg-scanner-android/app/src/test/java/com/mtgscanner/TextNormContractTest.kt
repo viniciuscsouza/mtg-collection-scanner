@@ -29,6 +29,7 @@ class TextNormContractTest {
         assertEquals("237", TextNorm.number("0237"))
         assertEquals("1", TextNorm.number("1"))
         assertEquals("147a", TextNorm.number("0147A"))
+        assertEquals("213", TextNorm.number("0213★"))
     }
 
     @Test
