@@ -20,7 +20,7 @@ sem toque e **sem internet**. A coleção vira CSV pronto para ManaBox e Moxfiel
 O botão **Foil** na tela de Scan alterna o acabamento das próximas cartas (OCR não distingue foil
 com confiabilidade; foil e normal viram linhas separadas).
 
-## Interface (`v0.2.0`)
+## Interface (`v0.2.1`)
 
 - **Abertura**: logo do app (`app_logo.png`) centrado sobre fundo branco, nome `MTG Collection
   Scanner`, subtítulo `"Scanner offline de coleção"` e pílula de progresso apenas enquanto o
@@ -73,8 +73,9 @@ com confiabilidade; foil e normal viram linhas separadas).
   tráfego durante o scan (verificado nos sockets do uid). O catálogo é o bulk do
   Scryfall `all_cards` filtrado a en+pt, gerado por `tools/catalog/` e embarcado no APK.
   Para atualizar o catálogo, gere um novo APK (não há refresh no device no MVP).
-- O fuzzy de nome usa nomes **inglês** (padrão Scryfall) e a fila de palavras quando o
-  set é lido; cartas PT sem rodapé legível podem não ser reconhecidas pelo nome.
+- O catálogo cobre inglês e português. Nomes impressos em PT e faces de cartas `//` entram
+  pelo índice de aliases, então o título lido no topo encontra a impressão mesmo sem o rodapé;
+  cartas em outros idiomas ainda podem não ser reconhecidas pelo nome.
 - Cartas muito antigas ( Pré-8ª ed. , sem collector number no rodapé) têm taxa de
   acerto menor; a contagem sempre pode ser corrigida na Coleção.
 - Foils/promos são contados na impressão base (set+number); `finish` é decidido pelo
@@ -90,6 +91,6 @@ com confiabilidade; foil e normal viram linhas separadas).
 ## Arquitetura
 
 Kotlin + Jetpack Compose + CameraX + ML Kit Text Recognition (bundled) + Room.
-Camadas: `recognition/` (OCR) → `match/` (3 estágios: set+nº → nome+set → nome) →
+Camadas: `recognition/` (OCR) → `match/` (4 estágios: set+nº → nome+nº → nome+set → nome) →
 `scan/` (cooldown por presença + frame budget) → `data/collection/` (Room) →
 `domain/export/` (CSV). Detalhes e decisões em `.100x/project.md` (run 100x).

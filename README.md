@@ -1,6 +1,6 @@
 # mtg-collection-scanner
 
-Scanner e gerenciador offline de coleção de Magic: The Gathering para Android (`v0.2.0`).
+Scanner e gerenciador offline de coleção de Magic: The Gathering para Android (`v0.2.1`).
 
 - **Aplicativo Android**: [`mtg-scanner-android/`](mtg-scanner-android/) — app nativo em Kotlin + Jetpack Compose + CameraX + ML Kit + Room, 100% offline, com exportação CSV para ManaBox e Moxfield.
 - **Histórico de versões**: [`CHANGELOG.md`](CHANGELOG.md).

@@ -4,6 +4,27 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [0.2.1] - 2026-11-30
+
+### Adicionado
+- Estágio de matching **NAME + collector number** entre **SET + NUMBER** e **NAME + SET**, para cartas pré-M15 e para rodapés em que o código do set não foi lido. O número lido deixa de ser descartado.
+- Índice `card_aliases` no catálogo, com nomes impressos em outros idiomas (incluindo português) e faces individuais de cartas `//`, consultado por `byExactNormalizedName`, `byNameAndNumber` e nas buscas por prefixo.
+- Testes instrumentados para sets iniciados por dígito, rodapé moderno com raridade, copyright `ALL RIGHTS RESERVED`, cartas em português, cartas de duas faces e resolução por NAME + NUMBER.
+
+### Corrigido
+- Títulos em português agora encontram a impressão correta: "Contramágica", "Anel Solar", "Floresta" e demais nomes localizados passam pelo índice de aliases.
+- `is_promo` passou a ser preenchido. A ordem canônica do catálogo prioriza impressões nonfoil, não-promo, de sets regulares, mais recentes e em inglês, evitando que reprints sem rodapé legível caiam em PTC, SLD ou PLST.
+- Normalização de collector number remove estrelas e cruzes (`213★`); o parser aceita `101/309U` sem espaço, sets iniciados por dois dígitos (`10E`, `40K`, `30A`) e rodapés modernos com raridade (`R 0147`), sem confundir power/toughness (`12/12`) nem números da caixa de regras.
+- O token `ALL` de "All rights reserved" não casa mais com o set Alliances. A leitura do set ao lado do idioma aceita bullets lidos como `.`, `·`, `-`, `*` ou `:` e os códigos impressos `JP`, `SP`, `KR`, `CS`/`CT`.
+- ScanEngine: a faixa do rodapé é calculada a partir das linhas lidas dentro da moldura, em vez de exigir `y > 0.86`; o crop dedicado usa o frame original em alta resolução e não a imagem já reduzida.
+- Análise de câmera passou a solicitar 1280×960, preservando a resolução necessária para o collector number em fonte pequena.
+- Confirmação em dois frames: leituras consecutivas do mesmo nome não contam duas vezes quando o estágio de maior precisão (SET + NUMBER ou NAME + SET) substitui um chute por nome. O rodapé pode focar antes de a coleção errada ser gravada.
+- Busca fuzzy por nome: candidatos por prefixo das duas primeiras palavras e por primeira palavra com nomes distintos, sem o corte alfabético de `LIMIT 400`, com fallback para erro de OCR nas primeiras letras.
+
+### Alterado
+- Catálogo regenerado com 156.513 impressões e 45.225 aliases, com novo carimbo de instalação para forçar a atualização nos aparelhos.
+- `byExactNormalizedName` e as consultas de candidatos agora usam `ORDER BY` explícito, sem depender da ordem física da tabela.
+
 ## [0.2.0] - 2026-11-29
 
 ### Adicionado
