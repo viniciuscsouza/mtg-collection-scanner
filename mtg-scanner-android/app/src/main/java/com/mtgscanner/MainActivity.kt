@@ -1,11 +1,13 @@
 package com.mtgscanner
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Bundle
 import android.os.VibrationEffect
-import android.os.VibratorManager
+import android.provider.Settings
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -16,21 +18,12 @@ import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.window.Dialog
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
@@ -42,7 +35,6 @@ import com.mtgscanner.catalog.CatalogStore
 import com.mtgscanner.domain.export.ExportWriters
 import com.mtgscanner.match.MatchingEngine
 import com.mtgscanner.recognition.Recognizer
-import com.mtgscanner.scan.CooldownGate
 import com.mtgscanner.scan.ScanEngine
 import com.mtgscanner.scan.ScanSession
 import com.mtgscanner.ui.CollectionScreen
@@ -79,15 +71,19 @@ class MainActivity : ComponentActivity() {
 
     private val cameraPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) bindCamera()
-            else ui.value = ui.value.copy(status = "CAMERA NEGADA - TOQUE PARA LIBERAR")
+            if (granted) {
+                ui.value = ui.value.copy(cameraDenied = false)
+                bindCamera()
+            } else {
+                ui.value = ui.value.copy(
+                    cameraDenied = true,
+                    status = "Permissão de câmera necessária",
+                )
+            }
         }
 
     private var pendingExport: com.mtgscanner.domain.export.ExportWriters.Exported? = null
 
-    // Owner asked to keep the CSV on the device, not only hand it to another app.
-    // Storage Access Framework: the system picker chooses the destination (Downloads,
-    // SD, anywhere), so no MANAGE/READ storage permission is needed.
     private val saveDocument =
         registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
             if (uri == null) return@registerForActivityResult
@@ -102,7 +98,7 @@ class MainActivity : ComponentActivity() {
                 }
                 android.widget.Toast.makeText(
                     this@MainActivity,
-                    if (result.isSuccess) "SALVO: ${exported.filename}" else "FALHA AO SALVAR",
+                    if (result.isSuccess) "Salvo: ${exported.filename}" else "Falha ao salvar arquivo",
                     android.widget.Toast.LENGTH_LONG,
                 ).show()
                 Log.i("EXPORT", "save ${exported.filename} ok=${result.isSuccess} uri=$uri")
@@ -122,7 +118,7 @@ class MainActivity : ComponentActivity() {
             val t0 = System.currentTimeMillis()
             val dbFile = withContext(Dispatchers.IO) {
                 CatalogBootstrap.installIfNeeded(this@MainActivity) { bytes ->
-                    ui.value = ui.value.copy(status = "INSTALANDO CATALOGO ${bytes / 1_048_576} MB")
+                    ui.value = ui.value.copy(status = "Instalando catálogo (${bytes / 1_048_576} MB)")
                 }
             }
             val installMs = System.currentTimeMillis() - t0
@@ -149,7 +145,10 @@ class MainActivity : ComponentActivity() {
                     },
                 ),
             )
-            ui.value = ui.value.copy(status = "CATALOGO PRONTO", ready = true)
+            ui.value = ui.value.copy(
+                status = if (ui.value.cameraDenied) "Permissão de câmera necessária" else "Pronto",
+                ready = true,
+            )
             Log.i("BOOT", "catalog installed in ${installMs}ms rows=${catalogStore.count()}")
         }
 
@@ -158,8 +157,10 @@ class MainActivity : ComponentActivity() {
             val uiState by ui.collectAsState()
             val foilState by foil.collectAsState()
             val pausedState by paused.collectAsState()
+            val collectionItems by container.collectionRepository.observe().collectAsState(initial = emptyList())
+            val collectionCount = collectionItems.sumOf { it.quantity }
             val showExport = remember { mutableStateOf(false) }
-            val splashDone = remember { androidx.compose.runtime.mutableStateOf(false) }
+            val splashDone = remember { mutableStateOf(false) }
             LaunchedEffect(uiState.ready) {
                 if (uiState.ready) {
                     kotlinx.coroutines.delay(600)
@@ -169,7 +170,7 @@ class MainActivity : ComponentActivity() {
 
             MtgTheme {
                 if (!splashDone.value) {
-                    SplashScreen(uiState.status)
+                    SplashScreen(uiState.status, uiState.ready)
                     return@MtgTheme
                 }
                 NavHost(navController = nav, startDestination = "scan") {
@@ -179,8 +180,10 @@ class MainActivity : ComponentActivity() {
                             previewView = previewView,
                             paused = pausedState,
                             foil = foilState,
+                            collectionCount = collectionCount,
                             onTogglePause = { paused.value = !paused.value },
                             onToggleFoil = { foil.value = !foil.value },
+                            onRequestCamera = { requestOrOpenCameraPermission() },
                             onSimulate = { simulateRecognized() },
                             onUndo = { undoLast() },
                             onOpenCollection = { nav.navigate("collection") },
@@ -193,6 +196,15 @@ class MainActivity : ComponentActivity() {
                             onExport = { showExport.value = true },
                             onClear = {
                                 undoStack.clear()
+                                engine?.resetSession()
+                                ui.value = ui.value.copy(
+                                    accepted = 0,
+                                    canUndo = false,
+                                    last = null,
+                                    lastActionIsUndo = false,
+                                    lastActionNotice = null,
+                                    flashUntilMs = 0L,
+                                )
                                 lifecycleScope.launch { container.collectionRepository.clear() }
                             },
                             onAdjust = { id, delta ->
@@ -223,6 +235,35 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (ui.value.cameraDenied &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        ) {
+            ui.value = ui.value.copy(cameraDenied = false, status = "Pronto")
+            bindCamera()
+        }
+    }
+
+    private fun requestOrOpenCameraPermission() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            ui.value = ui.value.copy(cameraDenied = false, status = "Pronto")
+            bindCamera()
+            return
+        }
+        if (ActivityCompat.shouldShowRequestPermissionRationale(this, Manifest.permission.CAMERA)) {
+            cameraPermission.launch(Manifest.permission.CAMERA)
+        } else {
+            // Try system permission prompt first; if permanently denied, user can grant in settings
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", packageName, null),
+            )
+            runCatching { startActivity(intent) }
+                .onFailure { cameraPermission.launch(Manifest.permission.CAMERA) }
+        }
+    }
+
     private fun exportAndShare(container: AppContainer, format: String, save: Boolean) {
         lifecycleScope.launch {
             val items = withContext(Dispatchers.IO) {
@@ -241,12 +282,12 @@ class MainActivity : ComponentActivity() {
                 saveDocument.launch(exported.filename)
             } else {
                 val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", file)
-                val share = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/csv"
-                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(android.content.Intent.createChooser(share, exported.filename))
+                startActivity(Intent.createChooser(share, exported.filename))
             }
         }
     }
@@ -259,8 +300,12 @@ class MainActivity : ComponentActivity() {
             container.collectionRepository.undo(last.first, last.second)
             ui.value = ui.value.copy(
                 accepted = engine?.acceptedCount ?: 0,
-                // judge F6: the undone card must not stay on display with a green check
+                canUndo = undoStack.isNotEmpty(),
                 last = null,
+                lastActionIsUndo = true,
+                lastActionNotice = "Removido: ${last.first.name}",
+                lastActionSeq = ui.value.lastActionSeq + 1,
+                flashUntilMs = 0L,
             )
         }
     }
@@ -282,20 +327,21 @@ class MainActivity : ComponentActivity() {
                 list
             }
             if (candidates.isEmpty()) return@launch
-            // cycle advances only after an accept: two taps = one confirmed count,
-            // then the next card (the confirmation gate demands two consecutive sightings)
             val card = candidates[simIndex % candidates.size]
             val identity = com.mtgscanner.match.CardIdentity(card, com.mtgscanner.match.Stage.SET_NUMBER, 1.0)
             val t0 = System.nanoTime()
             val acceptedNow = e.submitExternal(identity)
             val ms = (System.nanoTime() - t0) / 1_000_000.0
-            // Judge F9: the hook may only paint the panel when a count actually happened,
-            // and must never fake the latency. Rejected sightings leave the screen alone.
             if (acceptedNow) {
                 simIndex++
                 ui.value = ui.value.copy(
                     last = identity,
+                    lastFinish = if (foil.value) "foil" else "nonfoil",
                     accepted = e.acceptedCount,
+                    canUndo = undoStack.isNotEmpty(),
+                    lastActionIsUndo = false,
+                    lastActionNotice = null,
+                    lastActionSeq = ui.value.lastActionSeq + 1,
                     lastCardMs = ms,
                     flashUntilMs = System.currentTimeMillis() + 450,
                 )
@@ -338,7 +384,7 @@ class MainActivity : ComponentActivity() {
                 )
             } catch (t: Throwable) {
                 Log.e("SCAN", "camera bind failed", t)
-                ui.value = ui.value.copy(status = "FALHA CAMERA: ${t.message}")
+                ui.value = ui.value.copy(status = "Falha câmera: ${t.message}")
             }
         }
     }
@@ -350,8 +396,6 @@ class MainActivity : ComponentActivity() {
         }
         val e = engine
         if (e == null || !e.dueForFrame()) {
-            // Respect the ~300-500ms frame cadence from the brief; drop the rest cheaply
-            // so the preview is not fighting OCR for CPU or triggering a recompute per frame.
             proxy.close()
             return
         }
@@ -364,17 +408,21 @@ class MainActivity : ComponentActivity() {
                 val t0 = System.nanoTime()
                 val identity = e.onFrame(bmp)
                 val ms = (System.nanoTime() - t0) / 1_000_000.0
-                // The floating box updates on every processed frame (2-3 Hz), accepted or not:
-                // its presence is the alignment signal, its green flash is the count signal.
                 ui.value = ui.value.copy(
                     cardBox = e.lastCardBox,
                     frameAspect = e.lastFrameAspect,
                     last = identity ?: ui.value.last,
+                    lastFinish = if (identity != null) {
+                        if (foil.value) "foil" else "nonfoil"
+                    } else {
+                        ui.value.lastFinish
+                    },
                     accepted = e.acceptedCount,
-                    // judge F5: the accepted frame's own time belongs to the card; the
-                    // running cost of unaccepted frames stays out of the UI state.
+                    canUndo = undoStack.isNotEmpty(),
+                    lastActionIsUndo = if (identity != null) false else ui.value.lastActionIsUndo,
+                    lastActionNotice = if (identity != null) null else ui.value.lastActionNotice,
+                    lastActionSeq = if (identity != null) ui.value.lastActionSeq + 1 else ui.value.lastActionSeq,
                     lastCardMs = if (identity != null) ms else ui.value.lastCardMs,
-                    // judge F4: green flash bound to this acceptance, not the session
                     flashUntilMs = if (identity != null) System.currentTimeMillis() + 450 else ui.value.flashUntilMs,
                 )
                 if (identity != null) vibrate()
@@ -404,4 +452,3 @@ class MainActivity : ComponentActivity() {
         recognizer?.close()
     }
 }
-

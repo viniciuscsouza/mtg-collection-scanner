@@ -3,11 +3,17 @@ package com.mtgscanner.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,39 +25,61 @@ import androidx.compose.ui.unit.dp
 import com.mtgscanner.R
 
 /**
- * Load screen: the app tile centered on white with the product name below, then the
- * status line (catalog install is real work and the first open shows its progress).
- * Stays up until the engine is ready and at least ~600ms, so a fast cold start never
- * flashes it.
+ * Launch screen: clean white surface with the app logo, product name, offline badge-free
+ * subtitle, and a real progress indicator only while the catalog is extracting.
  */
 @Composable
-fun SplashScreen(status: String) {
+fun SplashScreen(status: String, ready: Boolean) {
     SystemBarStyle(dark = false)
     Column(
         Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
+            .background(MaterialTheme.colorScheme.background)
+            .padding(horizontal = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Image(
             painter = painterResource(R.drawable.app_logo),
-            contentDescription = null,
+            contentDescription = "MTG Collection Scanner",
             modifier = Modifier
-                .size(150.dp)
-                .clip(RoundedCornerShape(30.dp)),
+                .size(112.dp)
+                .clip(RoundedCornerShape(26.dp)),
         )
+        Spacer(Modifier.height(22.dp))
         Text(
             text = "MTG Collection Scanner",
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
-            modifier = Modifier.padding(top = 18.dp),
         )
+        Spacer(Modifier.height(6.dp))
         Text(
-            text = status,
-            style = MaterialTheme.typography.bodySmall,
+            text = "Scanner offline de coleção",
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp),
         )
+        if (!ready) {
+            Spacer(Modifier.height(24.dp))
+            Box(
+                Modifier
+                    .clip(pillShape)
+                    .background(Ink.Surface)
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(16.dp),
+                        strokeWidth = 2.dp,
+                        color = Ink.Brand,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Ink.TextMuted,
+                    )
+                }
+            }
+        }
     }
 }

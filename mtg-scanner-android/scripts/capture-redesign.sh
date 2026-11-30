@@ -1,65 +1,76 @@
 #!/usr/bin/env bash
-# Capture the redesign evidence on a running emulator: idle scan, accepted chip,
-# collection, export sheet. Polls uiautomator instead of blind sleeps.
+# Capture the overhauled UI on a running device or emulator:
+# idle scan, accepted toast, undo toast, collection empty, collection list,
+# collection expanded row, and export sheet. Polls uiautomator instead of blind sleeps.
 set -uo pipefail
 E="${1:-emulator-5554}"
-S="${2:-824 2050}"
 cd "$(dirname "$0")/.."
 mkdir -p .100x/shots
 
 ADB="adb -s $E"
 $ADB install -r app/build/outputs/apk/debug/app-debug.apk >/dev/null
-$ADB shell am force-stop com.mtgscanner
-$ADB shell pm grant com.mtgscanner android.permission.CAMERA 2>/dev/null
+$ADB shell pm clear com.mtgscanner >/dev/null 2>&1 || true
+$ADB shell pm grant com.mtgscanner android.permission.CAMERA 2>/dev/null || true
 $ADB shell am start -n com.mtgscanner/.MainActivity >/dev/null
 
 dump_text(){ $ADB shell uiautomator dump >/dev/null 2>&1; $ADB shell cat /sdcard/window_dump.xml; }
 
-# wait until engine is ready (the HUD counter label is drawn only on the scan screen)
+# wait until engine is ready (Sessão counter label is drawn only on the scan screen)
 for i in $(seq 1 40); do
-  t=$(dump_text); grep -q "SESS" <<<"$t" && break; sleep 1
+  t=$(dump_text); grep -qE 'text="Sessão"|content-desc="Sessão"' <<<"$t" && break; sleep 1
 done
-$ADB exec-out screencap -p > .100x/shots/redesign-scan-idle.png
+$ADB exec-out screencap -p > .100x/shots/overhaul-scan-idle.png
 
-# find the spark pill: tap each bottom clickable twice until the SESSÃO counter moves
-XY=$(dump_text | python3 -c "
-import sys,re
-xml=sys.stdin.read()
-cs=[((int(a)+int(c))//2,(int(b)+int(d))//2) for a,b,c,d in re.findall(r'clickable=\"true\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml) if int(b)>1500]
-for x,y in cs: print(x,y)")
-# pause first (the rightmost bottom pill): live camera frames carry no text and each
-# empty frame runs session.noteMiss(), which cancels the sim's first sighting before
-# the second tap can confirm it. Paused, the two sim taps are deterministic.
-read -r PX PY <<<"$(sort -k1,1n <<<"$XY" | tail -1)"
-$ADB shell input tap "$PX" "$PY"; sleep 0.5
-$ADB logcat -c
-PICK=""
-# fd 3 for the coordinate list: plain `while read <<< $XY` breaks because adb shell
-# swallows the loop's stdin after the first iteration.
-while read -r X Y <&3; do
-  [[ -z "${X:-}" ]] && continue
-  $ADB shell input tap "$X" "$Y"; sleep 0.35
-  $ADB shell input tap "$X" "$Y"; sleep 0.6
-  if dump_text | grep -qE 'text="00[1-9]"'; then PICK="$X $Y"; break; fi
-done 3<<< "$XY"
-echo "sim pill = ${PICK:-NONE}"
-# wait for the chip to actually be on screen, then capture
-for i in $(seq 1 15); do
-  dump_text | grep -qE "MM2|FRA|DMR|PURL|STH" && break; sleep 0.4
-done
-$ADB exec-out screencap -p > .100x/shots/redesign-scan-chip.png
+# Open empty collection first and capture empty state
+COL=$(dump_text | python3 -c "import sys,re; xml=sys.stdin.read(); m=re.search(r'text=\"Coleção\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
+$ADB shell input tap $COL; sleep 1.0
+$ADB exec-out screencap -p > .100x/shots/overhaul-collection-empty.png
 
-# open collection
-COL=$(dump_text | python3 -c "import sys,re; m=re.search(r'text=\"COLEÇÃO\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',sys.stdin.read()); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
-$ADB shell input tap $COL; sleep 1.2
-$ADB exec-out screencap -p > .100x/shots/redesign-collection.png
-EXP=$(dump_text | python3 -c "import sys,re; m=re.search(r'text=\"EXPORTAR CSV\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',sys.stdin.read()); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
-$ADB shell input tap $EXP; sleep 1.5
-$ADB exec-out screencap -p > .100x/shots/redesign-export-sheet.png
-# judge F8 evidence: dismiss the sheet, then the row editor: back to collection, tap first row
-$ADB shell input keyevent KEYCODE_BACK; sleep 1
-[[ "$(dump_text)" == *"NADA CONTADO"* ]] && { echo "collection empty: no editor shot"; exit 0; }
-ROW=$(dump_text | python3 -c "import sys,re; m=re.search(r'text=\"(TARMOGOYF|COUNTERSPELL|LIGHTNING BOLT)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',sys.stdin.read(),re.I); print((int(m.group(2))+int(m.group(4)))//2,(int(m.group(3))+int(m.group(5)))//2)" 2>/dev/null)
-[[ -n "$ROW" ]] && $ADB shell input tap $ROW; sleep 1
-$ADB exec-out screencap -p > .100x/shots/redesign-collection-editor.png
-echo "captured: $(ls .100x/shots/redesign-*.png)"
+# Tap "Voltar ao scanner"
+BACK=$(dump_text | python3 -c "import sys,re; xml=sys.stdin.read(); m=re.search(r'text=\"Voltar ao scanner\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
+$ADB shell input tap $BACK; sleep 0.8
+
+# Pause scanner so live empty camera frames don't call noteMiss() between sim taps
+PAUSE=$(dump_text | python3 -c "import sys,re; xml=sys.stdin.read(); m=re.search(r'text=\"Pausar\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
+$ADB shell input tap $PAUSE; sleep 0.5
+
+# Trigger simulation via the Sessão block (debug BuildConfig.SIMULATION only)
+SIM=$(dump_text | python3 -c "import sys,re; xml=sys.stdin.read(); m=re.search(r'content-desc=\"Sessão\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
+$ADB shell input tap $SIM; sleep 0.35
+$ADB shell input tap $SIM; sleep 0.6
+
+# Toggle Foil and add a second card so collection shows both normal and Foil cards
+FOIL=$(dump_text | python3 -c "import sys,re; xml=sys.stdin.read(); m=re.search(r'text=\"Foil\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
+$ADB shell input tap $FOIL; sleep 0.3
+$ADB shell input tap $SIM; sleep 0.35
+$ADB shell input tap $SIM; sleep 0.6
+
+$ADB exec-out screencap -p > .100x/shots/overhaul-scan-accepted.png
+
+# Tap Undo and capture undo feedback toast
+UNDO=$(dump_text | python3 -c "import sys,re; xml=sys.stdin.read(); m=re.search(r'content-desc=\"Desfazer última carta\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
+$ADB shell input tap $UNDO; sleep 0.6
+$ADB exec-out screencap -p > .100x/shots/overhaul-scan-undo.png
+
+# Re-add Foil card so collection has both normal + Foil
+$ADB shell input tap $SIM; sleep 0.35
+$ADB shell input tap $SIM; sleep 0.6
+
+# Open Collection
+COL=$(dump_text | python3 -c "import sys,re; xml=sys.stdin.read(); m=re.search(r'text=\"Coleção\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
+$ADB shell input tap $COL; sleep 1.0
+$ADB exec-out screencap -p > .100x/shots/overhaul-collection.png
+
+# Tap first row to expand inline removal details
+ROW=$(dump_text | python3 -c "import sys,re; xml=sys.stdin.read(); m=re.search(r'text=\"(Tarmogoyf|Counterspell|Lightning Bolt)\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml,re.I); print((int(m.group(2))+int(m.group(4)))//2,(int(m.group(3))+int(m.group(5)))//2)" 2>/dev/null)
+if [[ -n "${ROW:-}" ]]; then
+  $ADB shell input tap $ROW; sleep 0.7
+  $ADB exec-out screencap -p > .100x/shots/overhaul-collection-expanded.png
+fi
+
+# Open Export Sheet
+EXP=$(dump_text | python3 -c "import sys,re; xml=sys.stdin.read(); m=re.search(r'text=\"Exportar coleção[^\"]*\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"',xml); print((int(m.group(1))+int(m.group(3)))//2,(int(m.group(2))+int(m.group(4)))//2)")
+$ADB shell input tap $EXP; sleep 1.2
+$ADB exec-out screencap -p > .100x/shots/overhaul-export-sheet.png
+
+echo "captured: $(ls .100x/shots/overhaul-*.png)"
