@@ -1,24 +1,25 @@
 ---
 name: byom-image
-description: "Use quando o humano pedir para gerar ou criar uma imagem com o endpoint de imagens do byom, como em 'gere uma imagem de uma maçã, use o endpoint http://127.0.0.1:4000/v1/images/generations'. Pergunta resolução, passos e guidance antes de chamar, gera pelo sd-server atrás do proxy local e entrega o arquivo PNG com caminho e tempo."
+description: "Use quando o humano pedir para gerar, criar ou editar uma imagem com o endpoint de imagens do byom: 'gere uma imagem de uma maçã, use o endpoint http://127.0.0.1:4000/v1/images/generations', 'edite essa foto, troque o fundo'. Pergunta resolução, passos e guidance antes de chamar (e, na edição, qual imagem e o que muda nela), chama o sd-server atrás do proxy local e entrega o arquivo com caminho e tempo."
 license: MIT
 metadata:
   author: Vinicius C. Souza
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # byom-image
 
-Gera uma imagem pelo `sd-server` do byom, atrás do proxy local, e entrega o arquivo. O contrato é o da API de imagens compatível com OpenAI, com um ajuste do gateway: `steps` e `guidance` vão no topo do corpo JSON e o gateway os reescreve dentro do `prompt`, porque o motor não lê esses dois campos na raiz. A imagem volta em base64.
+Gera **ou edita** uma imagem pelo `sd-server` do byom, atrás do proxy local, e entrega o arquivo. São dois endpoints: `POST /v1/images/generations` (JSON) e `POST /v1/images/edits` (multipart, com a imagem de referência). O contrato é o da API de imagens compatível com OpenAI, com um ajuste do gateway na geração: `steps` e `guidance` vão no topo do corpo JSON e o gateway os reescreve dentro do `prompt`, porque o motor não lê esses dois campos na raiz. A imagem volta em base64 nos dois casos.
 
 ## Quando usar
 
-- O humano cita o endpoint `…/v1/images/generations`.
+- O humano cita o endpoint `…/v1/images/generations` ou `…/v1/images/edits`.
 - O humano pede "gere uma imagem", "crie uma ilustração", "faz um mockup" numa sessão byom de runtime `image` já ativa.
+- O humano manda uma imagem e pede uma mudança: "troque o fundo", "deixe de noite", "tire o texto da camiseta", "faça uma versão aquarela dessa foto".
 
-Não use para: chat (`/v1/chat/completions` responde 501 nesse runtime), edição de imagem (`/v1/images/edits` é multipart e exige perfil com papel de visão), geração em lote nem vídeo.
+Não use para: chat (`/v1/chat/completions` responde 501 nesse runtime), geração em lote nem vídeo.
 
-## Contrato
+## Contrato: geração
 
 ```
 POST <base>/v1/images/generations
@@ -52,6 +53,40 @@ Erros que importam:
 | `400` | `size`, `steps` ou `guidance` fora do que o motor aceita | corrija para um valor da tabela |
 | `422` | JSON malformado | valide o corpo |
 
+## Contrato: edição
+
+```
+POST <base>/v1/images/edits
+Content-Type: multipart/form-data
+```
+
+A imagem entra como **referência** para o modelo redesenhar, não como canvas travado. `multipart`, e o gateway repassa como chegou: nada de `steps` ou `guidance` convertidos aqui.
+
+| Campo | Tipo | Obrigatório | Nota |
+|---|---|---|---|
+| `prompt` | string | sim | descreve a edição: o que muda e o que fica |
+| `image[]` | arquivo(s) | sim | campo preferido; `image` é o nome legado para imagem única |
+| `mask` | arquivo | não | máscara de inpainting: só a área branca é redesenhada |
+| `size` | string | não | omitido, vale a dimensão da **primeira** imagem decodificada |
+| `n`, `output_format`, `output_compression` | — | não | `output_format` aceita `png` ou `jpeg` |
+
+Pré-requisito de servidor: o perfil de imagem tem que declarar `[worker.image_roles].vision`, que vira `--llm_vision` no `sd-server`. Sem esse papel a geração funciona e a edição responde `501` com mensagem dizendo exatamente isso — não é falha do pedido, é o perfil.
+
+Diferenças que pegam:
+
+- **`steps` e `guidance` não são injetados em edição.** Para sair do padrão do servidor, embuta no prompt: `… <sd_cpp_extra_args>{"sample_params":{"sample_steps":20,"guidance":{"txt_cfg":1.0}}}</sd_cpp_extra_args>`. Mandar `steps` no topo de um multipart não faz nada.
+- **Geometria vem da imagem.** Sem `size`, a primeira imagem manda. Para manter a geometria exata, sem redimensionar antes do VAE, inclua no prompt `edit this image <sd_cpp_extra_args>{"image_preprocess":"target=ref,mode=none","ref_image_args":"resize_before_vae=false"}</sd_cpp_extra_args>`.
+- **`mask` é opcional**, e serve para mudar uma região sem tocar no resto. Sem máscara, o modelo pode redistribuir o quadro inteiro.
+- A resposta é a mesma: `{"data":[{"b64_json":"..."}]}`.
+
+```bash
+curl -sS -X POST "$BASE/images/edits" \
+  --max-time 600 \
+  -F 'prompt=change the apple to a green apple, keep the same lighting and background' \
+  -F 'image[]=@/caminho/foto.png' \
+  -o /tmp/byom-image.json -w 'HTTP %{http_code} em %{time_total}s\n'
+```
+
 ## Antes de chamar: uma rodada de perguntas
 
 Uma mensagem só, três itens, com a recomendação primeiro. Depois de respondido, não pergunte de novo na mesma tarefa.
@@ -59,6 +94,12 @@ Uma mensagem só, três itens, com a recomendação primeiro. Depois de respondi
 1. **Resolução.** `1024x1024` (qualidade, ~2 min numa T4) · `512x512` (teste rápido, ~45 s) · `1152x864` (4:3) · `864x1152` (3:4).
 2. **Passos e guidance.** Padrão `25` e `1.0`. Teste rápido: `4` e `1.0`. Mais passos custa tempo, não qualidade garantida.
 3. **O prompt final.** Se o humano escreveu em português, ofereça a versão em inglês e peça confirmação: sujeito, estilo, luz, enquadramento e o que não pode aparecer.
+
+Na **edição**, os itens mudam um pouco:
+
+1. **Qual imagem.** O caminho do arquivo local, e confirme que é essa mesmo antes de gastar GPU. Aceite PNG ou JPEG; se vier HEIC ou WebP, converta com `sips`/`magick`/`ffmpeg` antes de enviar.
+2. **O que muda e o que fica** no mesmo pedido: `change the sky to a stormy sunset, keep the building and the people`. Sem "o que fica", o modelo redesenha tudo.
+3. **Máscara?** Só quando a mudança é localizada (tirar um objeto, trocar um letreiro). Se o humano não tem máscara, ofereça gerar sem ela e avise que o resto do quadro pode mudar.
 
 Em Hermes, use `clarify` com as opções e a recomendada primeiro. Em agente sem `clarify`, pergunte no chat, em uma mensagem. Se o humano já respondeu tudo na primeira frase ("1024x1024, 25 passos"), não pergunte o que ele já disse.
 
@@ -85,6 +126,19 @@ Em Hermes, use `clarify` com as opções e a recomendada primeiro. Em agente sem
      -d '{"prompt":"a single red apple on a white background, studio product photo","size":"512x512","steps":4,"guidance":1.0,"response_format":"b64_json"}'
    ```
 
+   Na **edição**, o mesmo passo com `-F` em vez de `-d`, e o endpoint `images/edits`:
+
+   ```bash
+   curl -sS -X POST "$BASE/images/edits" \
+     --max-time 600 \
+     -o /tmp/byom-image.json \
+     -w 'HTTP %{http_code} em %{time_total}s\n' \
+     -F 'prompt=change the sky to a stormy sunset, keep the building and the people' \
+     -F 'image[]=@/caminho/foto.png'
+   ```
+
+   Máscara, quando houver: uma `-F 'mask=@/caminho/mascara.png'` a mais. Resolução, se precisar forçar: `-F 'size=1024x1024'`.
+
 3. **Decodifique para PNG.** Com `jq`:
 
    ```bash
@@ -105,6 +159,8 @@ Em Hermes, use `clarify` com as opções e a recomendada primeiro. Em agente sem
 
 - **Um pedido, uma geração.** Variações: pergunte quantas e rode uma por vez, com prompts que mudem um eixo só (luz, ângulo, estilo).
 - **Não invente campo.** `n`, `quality`, `style`, `negative_prompt`, `seed` e `model` não fazem parte deste contrato. Campo inventado é ignorado ou quebra a chamada, e nunca gera o efeito esperado.
+- **Em edição, `steps` e `guidance` vão dentro do prompt**, no bloco `sd_cpp_extra_args`. No topo do multipart eles não fazem nada.
+- **Edição não é controlo de região.** Sem `mask`, o modelo pode mexer no quadro todo: diga isso ao humano antes, e peça "keep the rest unchanged" no prompt.
 - **Não chame `/v1/chat/completions`** neste runtime: o gateway responde `501` de propósito.
 - **Não repita uma geração que falhou sem perguntar.** Cada tentativa custa GPU: ~45 s em `512x512` com 4 passos, ~120 s em `1024x1024` com 25, numa T4.
 - **Prompt em inglês por padrão**, curto e concreto. Aceite português, mas traduza e confirme.
@@ -112,4 +168,4 @@ Em Hermes, use `clarify` com as opções e a recomendada primeiro. Em agente sem
 
 ## Detalhes
 
-`references/parametros.md`: tamanhos e tempos medidos, o que faz um prompt funcionar aqui, o bloco `sd_cpp_extra_args` cru para quem precisa de parâmetro do motor, e diagnóstico erro por erro.
+`references/parametros.md`: tamanhos e tempos medidos, o que faz um prompt funcionar aqui, edição e máscara, o bloco `sd_cpp_extra_args` cru para quem precisa de parâmetro do motor, e diagnóstico erro por erro.

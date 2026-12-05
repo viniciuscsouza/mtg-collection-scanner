@@ -1,3 +1,12 @@
+---
+type: Decision
+title: Analise critica e reforma de UI, tipografia e icones
+description: Reforma de tipografia, icones vetoriais, insets e feedback das telas do mtg-scanner-android.
+tags: [ui, typography, icons, android, overhaul]
+status: stable
+generated: { by: "human:viniciuscsouza", at: "2026-11-29T20:51:00Z" }
+---
+
 # Análise crítica e reforma de UI, tipografia e ícones (2026-11-29)
 
 Este documento registra a análise crítica das telas existentes do `mtg-scanner-android` e as decisões aplicadas na reforma de tipografia, ícones, alinhamento e feedback.

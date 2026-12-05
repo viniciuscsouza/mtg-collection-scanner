@@ -1,40 +1,54 @@
 {
-  "version": 2,
   "skills": {
     "byom-image": {
-      "source": "viniciuscsouza/skills",
-      "commit": "7a47b1ae5e75d6f574752869250aa8153c443798",
-      "sourceType": "github",
+      "commit": "afd69a38451ac930cc320cff7407597cdfe6d635",
+      "computedHash": "ae8d4cb8db8cb7a98ccdc3d281f93c54a916d55ad9d57d585eb8f8ae958ad931",
       "skillPath": "byom-image/SKILL.md",
-      "computedHash": "2d533fbd0af534080b8d14c2ed55ccfcaab9491a5ae959323d98dae693d3a3ca"
+      "source": "viniciuscsouza/skills",
+      "sourceType": "github"
     },
     "deep-research": {
-      "source": "google-gemini/demolab",
       "commit": "6a5e364114af46a31afd64f833a41e3d83271da6",
-      "sourceType": "github",
+      "computedHash": "abead82a09a66d1cf6c15dd7a3b522307a7c6c9681510330a981522d8ed9fac1",
       "skillPath": "skills/deep-research/SKILL.md",
-      "computedHash": "abead82a09a66d1cf6c15dd7a3b522307a7c6c9681510330a981522d8ed9fac1"
+      "source": "google-gemini/demolab",
+      "sourceType": "github"
     },
     "gemini-frontend-design": {
-      "source": "google-gemini/demolab",
       "commit": "6a5e364114af46a31afd64f833a41e3d83271da6",
-      "sourceType": "github",
+      "computedHash": "9a0cfd9094b4e4c762c4a218b0da34178453004bbf350baef81f3f31800dfd36",
       "skillPath": "skills/gemini-frontend-design/SKILL.md",
-      "computedHash": "9a0cfd9094b4e4c762c4a218b0da34178453004bbf350baef81f3f31800dfd36"
+      "source": "google-gemini/demolab",
+      "sourceType": "github"
+    },
+    "hardmode": {
+      "commit": "3909c029b4b11eaa0f68da5ec4d24c9c666a3e67",
+      "computedHash": "6260670f3ff841214e4cc90aab86ed3614f98a8b22fbf6808577dc46ab3c6d21",
+      "skillPath": "hardmode/SKILL.md",
+      "source": "viniciuscsouza/pstack",
+      "sourceType": "github"
+    },
+    "okf-open-knowledge-format": {
+      "commit": "de8a12dcdd657e2c36eeea2c090c03d101055acb",
+      "computedHash": "f74f32e1a52e63945919b2fadd19fdc19933232a5d0fb559394742876504ddcd",
+      "skillPath": "skills/okf-open-knowledge-format/SKILL.md",
+      "source": "fabricioctelles/skills",
+      "sourceType": "github"
     },
     "skill-creator": {
-      "source": "anthropics/skills",
       "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
-      "sourceType": "github",
+      "computedHash": "2d7f889e6ae93c6c27d699856942c336b5b8644537496987d5571043d059b1dc",
       "skillPath": "skills/skill-creator/SKILL.md",
-      "computedHash": "2d7f889e6ae93c6c27d699856942c336b5b8644537496987d5571043d059b1dc"
+      "source": "anthropics/skills",
+      "sourceType": "github"
     },
     "theme-factory": {
-      "source": "anthropics/skills",
       "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
-      "sourceType": "github",
+      "computedHash": "f426a07c06316201360be19324f2689c5bd3ab2d1669848c9383c321efa4386f",
       "skillPath": "skills/theme-factory/SKILL.md",
-      "computedHash": "f426a07c06316201360be19324f2689c5bd3ab2d1669848c9383c321efa4386f"
+      "source": "anthropics/skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

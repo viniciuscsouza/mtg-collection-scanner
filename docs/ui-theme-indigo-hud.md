@@ -1,3 +1,12 @@
+---
+type: Decision
+title: Tema "Indigo HUD" e refinamento da interface
+description: Revisao da UI do app Android: header e rodape escuros, tokens Indigo HUD, launcher gerado do tile.
+tags: [ui, theme, android, launcher, indigo-hud]
+status: stable
+generated: { by: "human:viniciuscsouza", at: "2026-11-29T20:34:00Z" }
+---
+
 # Tema "Indigo HUD" e refinamento da interface (2026-11-29)
 
 Pedido do dono: revisar a UI do app Android, escurecer header e rodapé, remover

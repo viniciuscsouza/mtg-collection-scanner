@@ -45,6 +45,32 @@ uma imagem bonita e moderna de maçã
 
 Prompt em português funciona, mas o vocabulário de estilo e câmera é mais pobre: traduza para inglês e confirme com o humano antes de gastar a geração.
 
+## Edição
+
+`POST /v1/images/edits`, `multipart/form-data`, repassado ao `sd-server` sem conversão pelo gateway.
+
+| Campo | Obrigatório | Nota |
+|---|---|---|
+| `prompt` | sim | o que muda e o que fica; aceita `<sd_cpp_extra_args>` embutido |
+| `image[]` | sim | campo preferido para uma ou várias imagens; `image` é o nome legado de imagem única |
+| `mask` | não | inpainting: o que estiver marcado é o que pode ser redesenhado |
+| `size` | não | omitido, vale a dimensão da primeira imagem decodificada |
+| `n` | não | várias saídas numa chamada |
+| `output_format` | não | `png` ou `jpeg` |
+| `output_compression` | não | 0 a 100, cortado na faixa |
+
+Pré-requisito: `[worker.image_roles].vision` no perfil, que vira `--llm_vision` (projetor `mmproj-Qwen3VL-8B-Instruct-F16.gguf`, 1,08 GiB). Sem ele: geração normal, edição `501`.
+
+O que muda em relação à geração:
+
+- **`steps` e `guidance` não são convertidos.** Em geração o gateway reescreve os dois no prompt; em edição ele repassa o multipart como veio. Para mudar do padrão do servidor, embuta `sample_params` no prompt.
+- **A imagem é referência, não canvas.** O `sd-server` decodifica no tamanho original e a primeira imagem define as dimensões quando `size` falta. Para travar geometria: `image_preprocess: target=ref, mode=none` e `ref_image_args: resize_before_vae=false`.
+- **Máscara muda o escopo.** Com `mask`, só a área marcada é redesenhada. Sem máscara, o modelo pode redistribuir o quadro inteiro, mesmo com "keep the rest unchanged" no prompt.
+- **Custo e tempo** ficam na mesma ordem da geração na mesma resolução: ~45 s em 512, ~2 min em 1024 numa T4.
+- **Formato de entrada.** PNG e JPEG. WebP e HEIC precisam de conversão antes; o decodificador do servidor não é um conversor de tudo.
+
+Sobre variantes do modelo: edição é da arquitetura (Qwen-Image 2.1 + projetor de visão), não do tuning. Um finetune "uncensored" mantém o contrato enquanto o VAE e o text encoder forem os do base e o `mmproj` casar; se o quant só foi testado em ComfyUI/Diffusers, o `sd-server` pode recusar o arquivo, então prefira quant publicado com teste em stable-diffusion.cpp.
+
 ## Bloco cru do motor (`sd_cpp_extra_args`)
 
 O `sd-server` não lê `steps` nem `guidance` na raiz do JSON. O gateway do byom converte os dois campos do topo neste bloco e o concatena ao `prompt`:
@@ -65,8 +91,8 @@ Consequências:
 |---|---|---|
 | `503` no preflight e na geração | sessão não está pronta: GPU alocando, worker subindo ou já encerrado | `byom status`, se o humano tiver o CLI; a mensagem em `error.message` |
 | `503` só na geração | gateway recusou por trabalho em andamento ou timeout | tentar uma vez depois, sem loop |
-| `501` | runtime da sessão não é `image`, ou a chamada foi para `/v1/chat/completions` | a URL e o runtime anunciado no `byom up` |
-| `400` | `size`, `steps` ou `guidance` fora da faixa | voltar para um valor da tabela de tamanhos e `steps ≥ 1`, `0 < guidance ≤ 1000` |
+| `501` | runtime da sessão não é `image`, a chamada foi para `/v1/chat/completions`, ou a edição pediu perfil sem `image_roles.vision` | a URL e o runtime anunciado no `byom up`; na edição, a mensagem do gateway diz que falta o papel `vision` |
+| `400` | `size`, `steps` ou `guidance` fora da faixa, ou `image` ausente na edição | voltar para um valor da tabela de tamanhos, `steps ≥ 1`, `0 < guidance ≤ 1000`, e conferir `-F image[]=@arquivo` |
 | `422` | corpo não é JSON válido | aspas simples no shell quebrando o JSON; escrever o corpo em arquivo e usar `-d @arquivo.json` |
 | `curl` estoura o tempo | `--max-time` curto para `1024x1024` | usar `--max-time 600`; o motor não responde antes de terminar |
 | JSON com `data[0].b64_json` vazio | resposta de erro veio com `200` de middleware | imprimir o JSON inteiro e ler `error.message` |
