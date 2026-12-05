@@ -6,6 +6,8 @@ import com.mtgscanner.match.CardIdentity
 import com.mtgscanner.match.MatchingEngine
 import com.mtgscanner.match.OcrLine
 import com.mtgscanner.recognition.Recognizer
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * One continuous scan pipeline: a camera frame in, an accepted CardIdentity out.
@@ -22,8 +24,12 @@ class ScanEngine(
     private val budget: FrameBudget = FrameBudget(frameIntervalMillis, clock),
 ) {
     private var missLogCounter = 0
+    /** One frame lifecycle at a time, including the suspend Room write inside submit(). */
+    private val mutex = Mutex()
+    @Volatile
     var lastCardBox: NRect? = null
         private set
+    @Volatile
     var lastFrameAspect: Float = 0.56f
         private set
     val acceptedCount: Int get() = session.acceptedCount
@@ -33,11 +39,18 @@ class ScanEngine(
     fun dueForFrame(): Boolean = budget.due()
 
     /** Feed one decoded, rotation-corrected frame. Returns the identity if it was counted. */
-    suspend fun onFrame(bitmap: Bitmap): CardIdentity? {
+    suspend fun onFrame(bitmap: Bitmap): CardIdentity? = mutex.withLock {
+        onFrameLocked(bitmap)
+    }
+
+    private suspend fun onFrameLocked(bitmap: Bitmap): CardIdentity? {
         val scaled = downscale(bitmap, 960)
-        lastFrameAspect = scaled.width.toFloat() / scaled.height
-        val frame = recognizer.recognize(scaled)
-        if (scaled !== bitmap) scaled.recycle()
+        val frame = try {
+            lastFrameAspect = scaled.width.toFloat() / scaled.height
+            recognizer.recognize(scaled)
+        } finally {
+            if (scaled !== bitmap) scaled.recycle()
+        }
 
         lastCardBox = CardBox.fromLines(frame.lines)
         val headerHint = engine.nameLine(frame.lines)
@@ -55,9 +68,12 @@ class ScanEngine(
             cropHeightFrac = band.second - band.first
             val crop = footerCrop(bitmap, band.first, band.second)
             if (crop != null) {
-                val cropFrame = recognizer.recognize(crop)
+                val cropFrame = try {
+                    recognizer.recognize(crop)
+                } finally {
+                    crop.recycle()
+                }
                 cropLines = cropFrame.lines
-                if (crop !== bitmap) crop.recycle()
                 identity = engine.matchFooter(cropLines, headerHint)
                 if (identity != null) {
                     val cropBox = CardBox.fromLines(cropLines)
@@ -85,7 +101,9 @@ class ScanEngine(
 
         if (identity == null) {
             val cardVisible = frame.lines.isNotEmpty() || (cropLines?.isNotEmpty() == true)
-            if (!cardVisible) {
+            if (cardVisible) {
+                session.noteReadable()
+            } else {
                 session.noteMiss()
                 if (missLogCounter++ % 30 == 0) {
                     android.util.Log.i("SCAN", "empty-frame miss at ${"%.1f".format(frame.ocrMillis)}ms ocr")
@@ -125,20 +143,31 @@ class ScanEngine(
         val targetW = (band.width * 2.5f).toInt().coerceAtMost(2400).coerceAtLeast(band.width)
         val targetH = (band.height * 2.5f).toInt().coerceAtMost(1000).coerceAtLeast(band.height)
         val up = Bitmap.createScaledBitmap(band, targetW, targetH, true)
-        band.recycle()
+        if (up !== band) band.recycle()
         return up
     }
 
-    /** Debug hook: feed an identity straight through the session gate (same add path). */
-    suspend fun submitExternal(identity: CardIdentity): Boolean = session.submit(identity)
+    /**
+     * Debug hook: feed an identity straight through the session gate (same add path).
+     * [sightings] lets the debug simulator deliver the two consecutive reads confirmation
+     * requires atomically, so a camera frame with no text cannot cancel the pending read
+     * between them.
+     */
+    suspend fun submitExternal(identity: CardIdentity, sightings: Int = 1): Boolean = mutex.withLock {
+        var accepted = false
+        repeat(sightings.coerceAtLeast(1)) {
+            if (session.submit(identity)) accepted = true
+        }
+        accepted
+    }
 
-    fun resetSession() = session.clear()
+    suspend fun resetSession() = mutex.withLock { session.clear() }
 
     /** Undo support: pop the last counted frame's identity. */
-    fun uncountLast(): Boolean {
+    suspend fun uncountLast(): Boolean = mutex.withLock {
         val before = session.acceptedCount
         session.uncount()
-        return session.acceptedCount < before
+        session.acceptedCount < before
     }
 
     private fun downscale(src: Bitmap, maxDim: Int): Bitmap {

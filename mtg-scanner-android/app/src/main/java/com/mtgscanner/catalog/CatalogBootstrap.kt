@@ -4,6 +4,8 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import java.io.File
 import java.io.InputStream
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.zip.GZIPInputStream
 
 /**
@@ -20,7 +22,7 @@ object CatalogBootstrap {
     private const val STAMP_NAME = "catalog.stamp"
 
     /** Marker bumped when the shipped catalog changes so devices re-install. */
-    const val STAMP_VALUE = "enpt-v2-20261130"
+    const val STAMP_VALUE = "enpt-v3-20261205"
 
     fun isInstalled(context: Context): Boolean {
         val db = context.getDatabasePath(DB_NAME)
@@ -48,10 +50,34 @@ object CatalogBootstrap {
                 }
             }
         }
-        if (target.exists()) target.delete()
-        check(tmp.renameTo(target)) { "catalog install failed" }
+        // Same-directory rename, atomic on the Linux filesystems Android uses: a crash never
+        // leaves a half-written catalog at the live path. Drop SQLite sidecars from the
+        // previous install so the new file cannot inherit a stale WAL/journal.
+        for (suffix in listOf("-wal", "-shm", "-journal")) {
+            runCatching { File(target.parentFile, "$DB_NAME$suffix").delete() }
+        }
+        Files.move(tmp.toPath(), target.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        // v3 adds the alias->card join index. Do it once at install time, while the file is
+        // writable, so the read-only hot path never pays for a schema migration.
+        try {
+            SQLiteDatabase.openDatabase(target.absolutePath, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
+                db.execSQL("CREATE INDEX IF NOT EXISTS idx_alias_card ON card_aliases(card_id)")
+            }
+        } catch (t: Throwable) {
+            target.delete()
+            throw t
+        }
         File(target.parentFile, STAMP_NAME).writeText(STAMP_VALUE)
         return target
+    }
+
+    /** Drop a partial or corrupt install so the next attempt starts from the APK asset. */
+    fun invalidate(context: Context) {
+        val db = context.getDatabasePath(DB_NAME)
+        val dir = db.parentFile ?: return
+        for (name in listOf(DB_NAME, "$DB_NAME-wal", "$DB_NAME-shm", "$DB_NAME.tmp", STAMP_NAME)) {
+            runCatching { File(dir, name).delete() }
+        }
     }
 
     private fun openAsset(context: Context): Pair<String, InputStream> {

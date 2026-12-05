@@ -131,6 +131,80 @@ class CoreRulesTest {
         }
     }
 
+    @Test
+    fun `readable but unmatched frames break the presence gap`() {
+        var now = 0L
+        val accepted = ArrayList<CardIdentity>()
+        val session = com.mtgscanner.scan.ScanSession(
+            gate = CooldownGate(750, { now }),
+            requiredMisses = 4,
+            clock = { now },
+            onAccepted = { accepted += it },
+        )
+        fun bolt() = CardIdentity(
+            CatalogCard(1, "sf-bolt", "Lightning Bolt", "m14", "237", "en", "common", "nonfoil", false, false),
+            Stage.SET_NUMBER, 1.0,
+        )
+        kotlinx.coroutines.runBlocking {
+            session.submit(bolt())
+            now += 400
+            assertTrue(session.submit(bolt()))
+            assertEquals(1, session.acceptedCount)
+
+            // Three textless frames, one readable-but-unmatched frame, three more textless
+            // frames: the gap was never four consecutive frames, so the card is still here.
+            repeat(3) { session.noteMiss() }
+            session.noteReadable()
+            repeat(3) { session.noteMiss() }
+            now += 800
+            assertFalse(session.submit(bolt()))
+            now += 400
+            assertFalse("same held card must not count twice", session.submit(bolt()))
+            assertEquals(1, session.acceptedCount)
+
+            // Four consecutive textless frames really mean the card left.
+            repeat(4) { session.noteMiss() }
+            now += 800
+            assertFalse(session.submit(bolt()))
+            now += 400
+            assertTrue("second copy after a real gap counts", session.submit(bolt()))
+            assertEquals(2, session.acceptedCount)
+        }
+    }
+
+    @Test
+    fun `same name different printing in the same stage still confirms once`() {
+        var now = 0L
+        val accepted = ArrayList<CardIdentity>()
+        val session = com.mtgscanner.scan.ScanSession(
+            gate = CooldownGate(750, { now }),
+            requiredMisses = 4,
+            clock = { now },
+            onAccepted = { accepted += it },
+        )
+        val fdc = CardIdentity(
+            CatalogCard(1, "sf-bolt-fdc", "Lightning Bolt", "fdc", "163", "en", "common", "nonfoil", false, false),
+            Stage.FUZZY_NAME, 0.94,
+        )
+        val msc = CardIdentity(
+            CatalogCard(2, "sf-bolt-msc", "Lightning Bolt", "msc", "806", "en", "common", "nonfoil", false, false),
+            Stage.FUZZY_NAME, 0.91,
+        )
+        kotlinx.coroutines.runBlocking {
+            assertFalse(session.submit(fdc))
+            now += 400
+            assertTrue("same name, different printing must confirm the card", session.submit(msc))
+            assertEquals(1, session.acceptedCount)
+            assertEquals("higher-score printing wins", "fdc", accepted.single().card.setCode)
+
+            now += 800
+            assertFalse(session.submit(msc))
+            now += 400
+            assertFalse(session.submit(fdc))
+            assertEquals("still held, still one copy", 1, session.acceptedCount)
+        }
+    }
+
     // --- Export writers: counts and finish must survive the round trip ---
 
     @Test

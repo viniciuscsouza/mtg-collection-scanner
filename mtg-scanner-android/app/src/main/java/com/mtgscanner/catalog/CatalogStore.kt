@@ -65,20 +65,20 @@ class CatalogStore(private val db: SQLiteDatabase) {
         return mergeUnique(primary, aliased)
     }
 
-    /** Prefix candidates for fuzzy name matching; the name_norm/alias_norm indexes make this a range scan. */
+    /** Prefix candidates for fuzzy name matching via an indexed range scan on name_norm. */
     fun namePrefixCandidates(nameNormPrefix: String, limit: Int = 200): List<CatalogCard> {
-        val pat = escapeLike(nameNormPrefix) + "%"
+        val (lower, upper) = prefixRange(nameNormPrefix)
         val primary = query(
-            "SELECT $cardCols FROM cards WHERE name_norm LIKE ? ESCAPE '\\' " +
+            "SELECT $cardCols FROM cards WHERE name_norm >= ? AND name_norm < ? " +
                 "ORDER BY is_variant ASC, is_promo ASC, id ASC LIMIT ?",
-            arrayOf(pat, limit.toString()),
+            arrayOf(lower, upper, limit.toString()),
         )
         if (!hasAliases) return primary
         val aliased = query(
             "SELECT $aliasedCardCols FROM card_aliases a JOIN cards c ON c.id = a.card_id " +
-                "WHERE a.alias_norm LIKE ? ESCAPE '\\' " +
+                "WHERE a.alias_norm >= ? AND a.alias_norm < ? " +
                 "ORDER BY c.is_variant ASC, c.is_promo ASC, c.id ASC LIMIT ?",
-            arrayOf(pat, limit.toString()),
+            arrayOf(lower, upper, limit.toString()),
         )
         return mergeUnique(primary, aliased)
     }
@@ -88,19 +88,20 @@ class CatalogStore(private val db: SQLiteDatabase) {
      * caused by cards with hundreds of reprints (e.g. "the ...", "goblin ...").
      */
     fun firstWordCandidates(firstWord: String, limit: Int = 400): List<CatalogCard> {
-        val pat = escapeLike(firstWord) + "%"
+        val (lower, upper) = prefixRange(firstWord)
         val primary = query(
             "SELECT $cardCols FROM cards WHERE id IN (" +
-                "SELECT MIN(id) FROM cards WHERE name_norm LIKE ? ESCAPE '\\' GROUP BY name_norm LIMIT ?" +
+                "SELECT MIN(id) FROM cards WHERE name_norm >= ? AND name_norm < ? " +
+                "GROUP BY name_norm LIMIT ?" +
                 ") ORDER BY is_variant ASC, is_promo ASC, id ASC",
-            arrayOf(pat, limit.toString()),
+            arrayOf(lower, upper, limit.toString()),
         )
         if (!hasAliases) return primary
         val aliased = query(
             "SELECT $aliasedCardCols FROM card_aliases a JOIN cards c ON c.id = a.card_id " +
-                "WHERE a.alias_norm LIKE ? ESCAPE '\\' GROUP BY a.alias_norm " +
+                "WHERE a.alias_norm >= ? AND a.alias_norm < ? GROUP BY a.alias_norm " +
                 "ORDER BY c.is_variant ASC, c.is_promo ASC, c.id ASC LIMIT ?",
-            arrayOf(pat, limit.toString()),
+            arrayOf(lower, upper, limit.toString()),
         )
         return mergeUnique(primary, aliased)
     }
@@ -112,7 +113,10 @@ class CatalogStore(private val db: SQLiteDatabase) {
         arrayOf(setCode.lowercase(), limit.toString()),
     )
 
-    /** Distinct alias names belonging to cards of a specific set (for PT / DFC set-scoped matches). */
+    /**
+     * Distinct alias names belonging to cards of a specific set (for PT / DFC set-scoped
+     * matches). idx_alias_card(card_id) keeps the join off the 45k-row alias scan.
+     */
     fun setAliasPairs(setCode: String, limit: Int = 3000): List<Pair<String, CatalogCard>> {
         if (!hasAliases) return emptyList()
         return db.rawQuery(
@@ -151,6 +155,9 @@ class CatalogStore(private val db: SQLiteDatabase) {
         if (it.moveToFirst()) it.getLong(0) else 0L
     }
 
+    /** Release the read-only handle (boot failure/retry, instrumentation teardown). */
+    fun close() = db.close()
+
     private fun mergeUnique(a: List<CatalogCard>, b: List<CatalogCard>): List<CatalogCard> {
         if (b.isEmpty()) return a
         if (a.isEmpty()) return b
@@ -181,6 +188,11 @@ class CatalogStore(private val db: SQLiteDatabase) {
             out
         }
 
-    private fun escapeLike(s: String): String =
-        s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    /**
+     * Half-open range that covers every string starting with [prefix] under SQLite's BINARY
+     * collation. Using >= / < keeps the query on idx_name / idx_alias_norm; LIKE '%...' would
+     * force a full scan of all 156k rows.
+     */
+    private fun prefixRange(prefix: String): Pair<String, String> =
+        prefix to prefix + "\uFFFF"
 }

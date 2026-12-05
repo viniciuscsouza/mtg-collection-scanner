@@ -85,6 +85,11 @@ class MatchingPriorityTest {
     }
 
     @Test
+    fun garbageHeaderNeverInventsAMatch() {
+        assertEquals(null, engine.matchNameOnly(listOf(header("xqzjv blorf"))))
+    }
+
+    @Test
     fun powerToughnessInFooterCannotPairToWrongCard() {
         // Real risk from the core stage: "4/4" near "C17" must not resolve to C17 card 4
         // unless that row exists for THIS number printed in that shape. The number 206/309
