@@ -3,7 +3,7 @@ type: Stub
 title: Compatibilidade de harnesses (caminho legado)
 description: Stub de compatibilidade OKF para o caminho antigo de compatibilidade.md. O conceito atual em docs/harnesses-compatibilidade-legado.md.
 status: deprecated
-superseded_by: /docs/harnesses-compatibilidade-legado.md
+superseded_by: /harnesses-compatibilidade-legado.md
 generated: { by: "human:viniciuscsouza", at: "2026-12-05T18:30:00Z" }
 ---
 

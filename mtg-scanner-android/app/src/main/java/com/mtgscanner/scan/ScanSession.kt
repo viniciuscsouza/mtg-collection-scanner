@@ -8,13 +8,14 @@ import com.mtgscanner.match.TextNorm
  * One continuous-scan session. Three rules, each from a measured failure:
  *  1. CONFIRM: an identity counts only after two consecutive reads of the SAME card within
  *     [confirmWindowMillis]. A single frame, no matter how confident, is never a copy.
- *     If two consecutive reads share the same normalized card name, the higher-precision
- *     stage (SET_NUMBER / FUZZY_NAME_SET over FUZZY_NAME) wins confirmation.
+ *     "Same card" is the normalized name; when two reads disagree on printing or stage, the
+ *     higher-precision stage (SET_NUMBER / FUZZY_NAME_SET over FUZZY_NAME) wins, then the
+ *     higher score, then the preferred identity.
  *  2. PRESENCE: a card that stays in the frame is ONE copy. A second copy counts only after
- *     the card leaves: [requiredMisses] frames in a row with no readable text at all
- *     (readable-but-unmatched keeps presence, so focus hunting cannot re-arm the count).
- *     While the card remains present (!cardGone), a reprint oscillation on the same card
- *     name never counts as a second physical copy.
+ *     the card leaves: [requiredMisses] consecutive frames with no readable text at all.
+ *     A readable-but-unmatched frame resets that gap, so focus hunting cannot re-arm the
+ *     count. While the card remains present (!cardGone), a reprint oscillation on the same
+ *     card name never counts as a second physical copy.
  *  3. DEBOUNCE: the gate keeps back-to-back identical counts outside the window apart.
  * [onAccepted] is SUSPEND and awaited BEFORE the count moves: the Room write is the commit
  * point of a scan.
@@ -26,11 +27,12 @@ class ScanSession(
     private val clock: () -> Long = { System.currentTimeMillis() },
     private val onAccepted: suspend (CardIdentity) -> Unit = {},
 ) {
+    @Volatile
     var acceptedCount = 0
         private set
+    @Volatile
     var lastIdentity: CardIdentity? = null
         private set
-    val sessionCounts = HashMap<String, Int>()
 
     private var lastCountedKey: String? = null
     private var lastCountedNameNorm: String? = null
@@ -44,6 +46,14 @@ class ScanSession(
         pending = null   // a vanished card cancels an unconfirmed sighting
         missStreak++
         if (missStreak >= requiredMisses) cardGone = true
+    }
+
+    /**
+     * A frame with readable text but no resolved identity keeps the card present: it breaks
+     * the "no readable text" gap, so focus hunting cannot re-arm a second count.
+     */
+    fun noteReadable() {
+        missStreak = 0
     }
 
     /** Feed one recognized identity. Returns true only when the write callback completed. */
@@ -60,10 +70,10 @@ class ScanSession(
             if (samePrinting) {
                 resolvedIdentity = identity
                 pending = null
-            } else if (sameName && p.stage != identity.stage) {
-                // Upgrade pending fuzzy read when a consecutive frame resolves set/number,
-                // or keep the higher-precision reading if one frame regressed to name-only.
-                resolvedIdentity = if (stageRank(identity.stage) <= stageRank(p.stage)) identity else p
+            } else if (sameName) {
+                // Same physical card read twice with a different printing/stage (reprint
+                // ambiguity): confirm once, keeping the most precise reading.
+                resolvedIdentity = prefer(p, identity)
                 pending = null
             } else {
                 pending = identity
@@ -89,8 +99,20 @@ class ScanSession(
         lastCountedNameNorm = resolvedNameNorm
         lastIdentity = resolvedIdentity
         acceptedCount++
-        sessionCounts[key] = (sessionCounts[key] ?: 0) + 1
         return true
+    }
+
+    /** Highest-precision reading wins; equal precision falls back to score then canonical row. */
+    private fun prefer(a: CardIdentity, b: CardIdentity): CardIdentity {
+        val rankA = stageRank(a.stage)
+        val rankB = stageRank(b.stage)
+        return when {
+            rankA != rankB -> if (rankA < rankB) a else b
+            b.score > a.score -> b
+            a.score > b.score -> a
+            !a.card.preferredIdentity && b.card.preferredIdentity -> b
+            else -> a
+        }
     }
 
     private fun stageRank(stage: Stage): Int = when (stage) {
@@ -109,7 +131,6 @@ class ScanSession(
     fun clear() {
         acceptedCount = 0
         lastIdentity = null
-        sessionCounts.clear()
         gate.reset()
         lastCountedKey = null
         lastCountedNameNorm = null

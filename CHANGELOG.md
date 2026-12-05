@@ -4,6 +4,27 @@ Todas as mudanças notáveis neste projeto serão documentadas neste arquivo.
 
 O formato é baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o projeto adota [Versionamento Semântico](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+- `CatalogQueryPlanTest` e `ScanEnginePipelineTest` instrumentados: provam `idx_alias_card` no catálogo embarcado, consultas de prefixo sem `SCAN cards` e a contagem única/recontagem após ausência com foto real passando pelo `ScanEngine`, `ScanSession` e Room.
+- Estado de erro de bootstrap com botão **Tentar novamente** no splash e `invalidate()` para descartar instalação parcial antes de recopiar o catálogo.
+- Teste de header sem identidade (`garbageHeaderNeverInventsAMatch`) e testes JVM para frame legível sem match e mesmo nome com impressões diferentes.
+
+### Corrigido
+- Pipeline de scan não roda mais na main thread: conversão/rotação do frame na executor da câmera, OCR/matching em `Dispatchers.Default`, `frameInFlight` limita a um frame e `Mutex` serializa `onFrame`, `submitExternal`, `resetSession` e `undo`.
+- Bitmaps do frame, do downscale e do crop de rodapé são reciclados em `finally`; o crop não recicla a imagem-fonte quando `createScaledBitmap` devolve o mesmo objeto.
+- `ScanSession` confirma uma vez quando duas leituras do mesmo nome apontam impressões/estágios diferentes e usa a leitura mais precisa; frames legíveis sem identidade zeram a sequência de misses e impedem que a busca de foco rearme a contagem.
+- Consultas fuzzy por prefixo usam range em `name_norm`/`alias_norm` (`SEARCH idx_name`) em vez de `LIKE` (`SCAN cards`); `idx_alias_card` elimina o scan dos 45 mil aliases em `setAliasPairs`.
+- Bootstrap copia para `.tmp` e faz `Files.move(REPLACE_EXISTING)`, remove sidecars SQLite antigos, cria `idx_alias_card` uma vez antes de abrir read-only e usa o stamp `enpt-v3-20261205`.
+- Falha de inicialização do CameraX é capturada e vira status na tela, em vez de derrubar o processo.
+- Analyzer é removido ao abrir a Coleção e religado ao voltar para Scan; export, undo e limpeza têm tratamento de erro e o `undoStack` é sincronizado.
+- Simulação debug passa as duas leituras de confirmação de forma atômica e cicla nomes distintos, sem depender da cadência da câmera.
+- Regras de backup e tema passam no lint: `forceDarkAllowed` anotado para API 29 e removida a entrada inválida `file-path` de `backup_rules.xml`.
+
+### Alterado
+- `tools/catalog/build_catalog.py` passa a gerar `idx_alias_card`; o asset atual ainda o cria no bootstrap.
+
 ## [0.2.1] - 2026-11-30
 
 ### Adicionado

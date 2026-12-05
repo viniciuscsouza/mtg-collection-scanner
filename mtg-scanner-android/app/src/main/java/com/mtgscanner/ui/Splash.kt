@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,7 +30,12 @@ import com.mtgscanner.R
  * subtitle, and a real progress indicator only while the catalog is extracting.
  */
 @Composable
-fun SplashScreen(status: String, ready: Boolean) {
+fun SplashScreen(
+    status: String,
+    ready: Boolean,
+    error: String? = null,
+    onRetry: () -> Unit = {},
+) {
     SystemBarStyle(dark = false)
     Column(
         Modifier
@@ -58,7 +64,18 @@ fun SplashScreen(status: String, ready: Boolean) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (!ready) {
+        if (error != null) {
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = error,
+                style = MaterialTheme.typography.bodySmall,
+                color = Ink.Danger,
+            )
+            Spacer(Modifier.height(16.dp))
+            Button(onClick = onRetry) {
+                Text("Tentar novamente")
+            }
+        } else if (!ready) {
             Spacer(Modifier.height(24.dp))
             Box(
                 Modifier

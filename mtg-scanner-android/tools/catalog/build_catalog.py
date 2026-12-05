@@ -254,6 +254,7 @@ def main() -> int:
     cur.execute("CREATE INDEX idx_number_norm ON cards(number_norm)")
     cur.execute("CREATE INDEX idx_name ON cards(name_norm)")
     cur.execute("CREATE INDEX idx_alias_norm ON card_aliases(alias_norm)")
+    cur.execute("CREATE INDEX idx_alias_card ON card_aliases(card_id)")
     con.commit()
     cur.execute("VACUUM")
     con.commit()

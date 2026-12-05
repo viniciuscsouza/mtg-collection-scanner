@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +52,7 @@ import kotlinx.coroutines.delay
 data class ScanUiState(
     val status: String = "Instalando catálogo...",
     val ready: Boolean = false,
+    val bootError: String? = null,
     val cameraDenied: Boolean = false,
     val last: CardIdentity? = null,
     val lastFinish: String = "nonfoil",
@@ -83,8 +85,14 @@ fun ScanScreen(
     onSimulate: () -> Unit,
     onUndo: () -> Unit,
     onOpenCollection: () -> Unit,
+    onScanVisible: (Boolean) -> Unit,
 ) {
     SystemBarStyle(dark = true)
+
+    DisposableEffect(Unit) {
+        onScanVisible(true)
+        onDispose { onScanVisible(false) }
+    }
 
     var feedbackVisible by remember { mutableStateOf(false) }
     LaunchedEffect(state.lastActionSeq) {

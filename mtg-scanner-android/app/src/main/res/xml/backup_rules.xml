@@ -8,5 +8,4 @@
     <exclude domain="database" path="catalog.stamp" />
     <exclude domain="sharedpref" path="catalog.stamp" />
     <exclude domain="file" path="exports/" />
-    <exclude domain="file-path" path="exports/" />
 </full-backup-content>
