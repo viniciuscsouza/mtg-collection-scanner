@@ -67,6 +67,20 @@ com confiabilidade; foil e normal viram linhas separadas).
 - Carta física PT (C18, Eidolon da Florescência) reconhecida na câmera real via
   `SET+Nº` com crop dedicado do rodapé.
 
+## O que foi medido na revisão de 2026-12-05
+
+- Pixel-4 AVD, Android 10/API 29, x86, 20 imagens Scryfall (`CorePipelineTest`):
+  **20/20 nomes corretos**, **15/20 impressões exatas**, 14/20 por `SET+NÚMERO`;
+  latência **p50 908–967 ms, p95 1.343–1.430 ms** em três execuções.
+- **34 testes verdes**: 17 JVM + 17 instrumentados, incluindo catálogo embarcado
+  (`CatalogQueryPlanTest`) e pipeline ScanEngine + Room (`ScanEnginePipelineTest`).
+- Smoke no emulador: 3 cartas contadas, undo para 2, export Moxfield com 2 linhas;
+  analyzer com 0 OCR em 3 s na Coleção e 6 em 3 s ao voltar ao Scan.
+- Instalação limpa do catálogo em 971–1.597 ms; upgrade de banco antigo sem
+  `idx_alias_card` reinstallou e criou o índice. APK só com `CAMERA`/`VIBRATE`,
+  sem `INTERNET`. Detalhes em
+  [`docs/scanner-auditoria-funcionamento.md`](../docs/scanner-auditoria-funcionamento.md).
+
 ## Limites honestos
 
 - **Offline estrutural**: o APK não declara `INTERNET` (verificado com `aapt`); zero
